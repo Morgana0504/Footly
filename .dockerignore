@@ -1,7 +1,24 @@
-
+# Credenciales: nunca deben quedar dentro de la imagen
 .env
+.env.*
+!.env.example
+config/*.local.php
+
+# Dependencias: se instalan dentro de la imagen con Composer
+vendor/
+
+# Control de versiones y editores
 .git
 .gitignore
-.DS_Store
+.vscode/
+.idea/
+
+# Respaldos con datos reales y archivos temporales
+footly.sql
+respaldo_*/
+*.zip
+*.bak
 *.log
-Archivo.zip
+.DS_Store
+storage/comprobantes/*.pdf
+storage/comprobantes/*.tmp

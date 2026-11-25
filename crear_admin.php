@@ -9,26 +9,32 @@ $adminExiste = (int)$conexion->query(
 if ($_SERVER["REQUEST_METHOD"] === "POST" && !$adminExiste) {
 
     $nombre = trim($_POST["nombre"] ?? "");
+    $username = trim($_POST["username"] ?? "");
     $correo = trim($_POST["correo"] ?? "");
     $password = $_POST["password"] ?? "";
 
-    if ($nombre === "" || !filter_var($correo, FILTER_VALIDATE_EMAIL) || strlen($password) < 10) {
-        $mensaje = "Verifica los datos. La contraseña debe tener al menos 10 caracteres.";
+    if (
+        $nombre === "" ||
+        !preg_match('/^[A-Za-z0-9._-]{4,50}$/', $username) ||
+        !filter_var($correo, FILTER_VALIDATE_EMAIL) ||
+        strlen($password) < 10
+    ) {
+        $mensaje = "Verifica los datos. El usuario debe tener de 4 a 50 caracteres (letras, números, punto, guion o guion bajo) y la contraseña al menos 10 caracteres.";
     } else {
 
         $hash = password_hash($password, PASSWORD_DEFAULT);
 
-        $sql = "INSERT INTO users (full_name, email, password_hash, role)
-                VALUES (?, ?, ?, 'admin')";
+        $sql = "INSERT INTO users (full_name, username, email, password_hash, role)
+                VALUES (?, ?, ?, ?, 'admin')";
 
         $stmt = $conexion->prepare($sql);
 
         try {
-            $stmt->execute([$nombre, $correo, $hash]);
+            $stmt->execute([$nombre, $username, $correo, $hash]);
             $mensaje = "Administrador creado correctamente.";
             $adminExiste = true;
         } catch (PDOException $e) {
-            $mensaje = "No se pudo crear la cuenta. Comprueba que el correo no esté registrado.";
+            $mensaje = "No se pudo crear la cuenta. Comprueba que el usuario y el correo no estén registrados.";
         }
     }
 }
@@ -51,6 +57,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$adminExiste) {
 <form method="POST">
     <label>Nombre completo</label>
     <input type="text" name="nombre" required>
+
+    <br><br>
+
+    <label>Nombre de usuario</label>
+    <input type="text" name="username" pattern="[A-Za-z0-9._\-]{4,50}" required>
 
     <br><br>
 

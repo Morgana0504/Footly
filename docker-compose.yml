@@ -1,5 +1,6 @@
-
 services:
+
+  # Servicio web: Apache + PHP con la aplicación Footly.
   web:
     build:
       context: .
@@ -7,29 +8,43 @@ services:
     container_name: footly_web
     ports:
       - "8080:80"
-    volumes:
-      - .:/var/www/html
     environment:
-      DB_HOST: ${DB_HOST}
+      # Conexión a la base de datos (servicio "db").
+      DB_HOST: db
+      DB_PORT: 3306
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
-      DB_PORT: ${DB_PORT}
+      # Correo para enviar los comprobantes.
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_FROM_EMAIL: ${MAIL_FROM_EMAIL}
+      # Mercado Pago (credenciales de prueba).
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN}
+      MP_PUBLIC_KEY: ${MP_PUBLIC_KEY}
+      MP_BASE_URL: http://localhost:8080
+    volumes:
+      # Los comprobantes PDF se conservan aunque se recree el contenedor.
+      - footly_comprobantes:/var/www/html/storage/comprobantes
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
 
+  # Servicio de base de datos: MySQL 8.0.
   db:
     image: mysql:8.0
     container_name: footly_db
     environment:
+      TZ: America/Mexico_City
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${DB_NAME}
       MYSQL_USER: ${DB_USER}
       MYSQL_PASSWORD: ${DB_PASSWORD}
     volumes:
+      # Los datos se guardan en un volumen y no se pierden al apagar.
       - footly_data:/var/lib/mysql
+      # Al crearse por primera vez, carga las tablas y el catálogo.
       - ./database/footly_schema.sql:/docker-entrypoint-initdb.d/01-footly.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$${MYSQL_ROOT_PASSWORD}"]
@@ -40,3 +55,4 @@ services:
 
 volumes:
   footly_data:
+  footly_comprobantes:

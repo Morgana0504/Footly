@@ -1,17 +1,34 @@
-
 <?php
 
-$host = getenv("DB_HOST") ?: "localhost";
-$dbname = getenv("DB_NAME") ?: "footly";
-$username = getenv("DB_USER") ?: "root";
+/*
+|--------------------------------------------------------------------------
+| CONEXIÓN A LA BASE DE DATOS
+|--------------------------------------------------------------------------
+| Las credenciales nunca se escriben en el código:
+| 1. En Docker se leen de variables de entorno (DB_HOST, DB_NAME, ...),
+|    que Docker Compose toma del archivo .env.
+| 2. En XAMPP se leen del archivo local config/database.local.php.
+| Ninguno de los dos archivos se sube al repositorio.
+*/
 
-$password = getenv("DB_PASSWORD");
+$configuracionLocal = [];
 
-if ($password === false) {
-    $password = "";
+$rutaLocal = __DIR__ . '/config/database.local.php';
+
+if (file_exists($rutaLocal)) {
+    $configuracionLocal = require $rutaLocal;
 }
 
-$port = getenv("DB_PORT") ?: "3306";
+$host = getenv('DB_HOST') ?: ($configuracionLocal['host'] ?? 'localhost');
+$dbname = getenv('DB_NAME') ?: ($configuracionLocal['dbname'] ?? 'footly');
+$username = getenv('DB_USER') ?: ($configuracionLocal['username'] ?? 'root');
+$port = getenv('DB_PORT') ?: ($configuracionLocal['port'] ?? '3306');
+
+$password = getenv('DB_PASSWORD');
+
+if ($password === false) {
+    $password = $configuracionLocal['password'] ?? '';
+}
 
 try {
 
@@ -21,31 +38,22 @@ try {
         $password
     );
 
-    // Configuración para manejar errores mediante excepciones.
     $conexion->setAttribute(
         PDO::ATTR_ERRMODE,
         PDO::ERRMODE_EXCEPTION
     );
 
-    // Obtener resultados como arreglos asociativos.
     $conexion->setAttribute(
         PDO::ATTR_DEFAULT_FETCH_MODE,
         PDO::FETCH_ASSOC
     );
 
-    // Desactivar emulación de consultas preparadas.
-    $conexion->setAttribute(
-        PDO::ATTR_EMULATE_PREPARES,
-        false
-    );
-
 } catch (PDOException $e) {
 
-    // Registrar el error sin mostrar credenciales al usuario.
-    error_log("Error de conexión a la base de datos: " . $e->getMessage());
+    // Se registra el error sin mostrar credenciales al usuario.
+    error_log($e->getMessage());
 
     die("Error: No se pudo conectar con la base de datos.");
 
 }
-
 ?>
