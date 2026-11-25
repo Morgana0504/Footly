@@ -4,10 +4,18 @@ verificarRol("customer");
 
 require_once "conexion.php";
 
+// Crear o reutilizar el token CSRF de la sesión.
+if (empty($_SESSION["csrf_token"])) {
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+}
+
+$csrfToken = $_SESSION["csrf_token"];
+
 $userId = (int) $_SESSION["user_id"];
 
 $sql = "SELECT
             c.id AS customer_id,
+            c.customer_type,
             u.full_name,
             u.email,
             c.phone,
@@ -37,7 +45,11 @@ $sqlPedidos = "SELECT
                     order_date,
                     status,
                     total,
-                    notes
+                    notes,
+                    delivery_method,
+                    delivery_address,
+                    delivery_date,
+                    delivery_time
                 FROM orders
                 WHERE customer_id = :customer_id
                 ORDER BY order_date DESC, id DESC";
@@ -88,7 +100,8 @@ if (!empty($misPedidos)) {
         SELECT
             order_id,
             method,
-            status
+            status,
+            payment_date
         FROM payments
         WHERE order_id IN ($marcadores)
     ";
@@ -108,6 +121,7 @@ if (!empty($misPedidos)) {
         $misPedidos[$indice]["items"] = [];
         $misPedidos[$indice]["payment_method"] = "";
         $misPedidos[$indice]["payment_status"] = "";
+        $misPedidos[$indice]["payment_date"] = "";
 
         $indicePedidos[$pedido["id"]] = $indice;
     }
@@ -140,6 +154,7 @@ if (!empty($misPedidos)) {
 
             $misPedidos[$indice]["payment_method"] = $pago["method"];
             $misPedidos[$indice]["payment_status"] = $pago["status"];
+            $misPedidos[$indice]["payment_date"] = $pago["payment_date"];
         }
     }
 
@@ -416,6 +431,183 @@ function h($valor) {
             margin-top: 10px;
         }
 
+        /* VENTANA DE AVISOS (resultado del pedido y del pago) */
+
+        .notify-modal {
+            width: min(92%, 420px);
+            max-width: 420px;
+            padding: 0;
+            border: none;
+            border-radius: 20px;
+            background: #fff;
+            color: var(--order-ink);
+            box-shadow: 0 24px 80px rgba(0, 0, 0, .28);
+        }
+
+        .notify-modal[open] {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            margin: 0;
+            animation: notifyIn .28s ease;
+        }
+
+        .notify-modal::backdrop {
+            background: rgba(23, 25, 22, .55);
+            backdrop-filter: blur(3px);
+        }
+
+        @keyframes notifyIn {
+            from { opacity: 0; transform: translate(-50%, -46%) scale(.97); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .notify-content {
+            padding: 32px 28px 26px;
+            text-align: center;
+        }
+
+        .notify-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 16px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+        }
+
+        .notify-icon svg {
+            width: 30px;
+            height: 30px;
+        }
+
+        .notify-modal[data-tipo="success"] .notify-icon {
+            background: #e5f4e4;
+            color: #3c794e;
+        }
+
+        .notify-modal[data-tipo="error"] .notify-icon {
+            background: #fbebeb;
+            color: #c0392b;
+        }
+
+        .notify-modal[data-tipo="info"] .notify-icon,
+        .notify-modal[data-tipo="loading"] .notify-icon {
+            background: #f1f8d8;
+            color: #171916;
+        }
+
+        .notify-modal[data-tipo="loading"] .notify-icon svg {
+            animation: notifySpin 1s linear infinite;
+        }
+
+        @keyframes notifySpin {
+            to { transform: rotate(360deg); }
+        }
+
+        .notify-content .eyebrow {
+            display: block;
+        }
+
+        .notify-content h2 {
+            margin: 10px 0 10px;
+            font-size: 24px;
+            line-height: 1.2;
+        }
+
+        .notify-content h2 span {
+            color: #879d45;
+        }
+
+        .notify-text {
+            font-size: 13px;
+            line-height: 1.65;
+            color: var(--order-muted);
+        }
+
+        .notify-order {
+            margin: 18px auto 0;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: #f5f3e9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            font-size: 12px;
+            color: var(--order-muted);
+        }
+
+        .notify-order strong {
+            color: var(--order-ink);
+            font-size: 14px;
+            letter-spacing: .02em;
+        }
+
+        .notify-status {
+            width: fit-content;
+            max-width: 100%;
+            margin: 14px auto 0;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--order-muted);
+        }
+
+        .notify-status::before {
+            content: "";
+            flex: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+        }
+
+        .notify-status[data-estado="loading"]::before {
+            border: 2px solid #d9dccf;
+            border-top-color: #171916;
+            animation: notifySpin .8s linear infinite;
+        }
+
+        .notify-status[data-estado="ok"] {
+            color: #3c794e;
+        }
+
+        .notify-status[data-estado="ok"]::before {
+            background: #3c794e;
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+            border-radius: 0;
+        }
+
+        .notify-status[data-estado="warn"] {
+            color: #9a5b00;
+        }
+
+        .notify-status[data-estado="warn"]::before {
+            background: #e0a100;
+        }
+
+        .notify-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 22px;
+        }
+
+        .notify-actions .btn {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .notify-modal [hidden] {
+            display: none !important;
+        }
+
         /* VENTANA EMERGENTE DE ELIMINACIÓN */
 
         .remove-modal {
@@ -614,6 +806,36 @@ function h($valor) {
 
         /* DETALLE DESPLEGABLE DEL PEDIDO */
 
+        .mp-order-actions {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px 20px;
+            padding: 14px 16px;
+            border-radius: 10px;
+            background: #fff8e8;
+            border: 1px solid #f3e2b8;
+        }
+
+        .mp-order-actions p {
+            flex: 1 1 260px;
+            color: #6b5a2e;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .mp-order-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .mp-order-buttons .btn {
+            padding: 11px 16px;
+        }
+
         .order-details {
             grid-column: 1 / -1;
             margin-top: 5px;
@@ -754,6 +976,8 @@ function h($valor) {
 
     </style>
 
+    <link rel="stylesheet" href="CSS/notificaciones.css">
+    <script src="JS/notificaciones.js"></script>
 </head>
 
 <body>
@@ -875,6 +1099,7 @@ function h($valor) {
 
             </div>
 
+            
             <!-- 03. ENTREGA Y PAGO -->
 
             <div class="form-section">
@@ -907,10 +1132,6 @@ function h($valor) {
                                     Entrega a domicilio
                                 </option>
 
-                                <option value="Entrega a distribuidor">
-                                    Entrega a distribuidor
-                                </option>
-
                             </select>
 
                         </div>
@@ -931,13 +1152,42 @@ function h($valor) {
                                     Pago en efectivo
                                 </option>
 
-                                <option value="Pago con tarjeta (por confirmar)">
-                                    Pago con tarjeta (por confirmar)
+                                <option value="Mercado Pago">
+                                    Mercado Pago (tarjeta u otros medios)
                                 </option>
 
-                                <option value="Crédito autorizado">
-                                    Crédito autorizado
+                            </select>
+
+                        </div>
+
+                        <div class="field field-full" id="destinoContainer">
+
+                            <label for="destinoEntrega">
+                                Dirección de entrega *
+                            </label>
+
+                            <select id="destinoEntrega" required>
+
+                                <option value="distribuidora">
+                                    Distribuidora - Heroico Colegio Militar 3,
+                                    Centro, Pinal de Amoles, Querétaro, México
                                 </option>
+
+                                <?php if (
+                                    $cliente["customer_type"] === "business" &&
+                                    !empty($cliente["address"])
+                                ): ?>
+
+                                    <option
+                                    data-address="<?= h($cliente["address"]) ?>">
+
+                                        Dirección registrada del negocio -
+                                        <?= h($cliente["address"]) ?>
+
+                                    </option> value="negocio"
+    
+
+                                <?php endif; ?>
 
                             </select>
 
@@ -945,14 +1195,46 @@ function h($valor) {
 
                         <div class="field field-full">
 
-                            <label for="direccion">Dirección de entrega</label>
+                            <label for="direccion">Dirección seleccionada</label>
 
                             <input
                                 type="text"
                                 id="direccion"
-                                maxlength="250"
-                                value="<?= h($cliente["address"]) ?>"
-                                placeholder="Dirección, ciudad y código postal">
+                                value="Heroico Colegio Militar 3, Centro, Pinal de Amoles, Querétaro, México"
+                                readonly
+                                required>
+
+                        </div>
+
+                        <div class="field">
+
+                            <label for="fechaEntrega">Fecha de entrega o recolección *</label>
+
+                            <input
+                                type="date"
+                                id="fechaEntrega"
+                                required>
+
+                        </div>
+
+                        <div class="field">
+
+                            <label for="horarioEntrega">Horario disponible *</label>
+
+                            <select id="horarioEntrega" required>
+
+                                <option value="">Seleccionar horario</option>
+
+                                <option value="09:00:00">09:00 – 10:00</option>
+                                <option value="10:00:00">10:00 – 11:00</option>
+                                <option value="11:00:00">11:00 – 12:00</option>
+                                <option value="12:00:00">12:00 – 13:00</option>
+                                <option value="13:00:00">13:00 – 14:00</option>
+                                <option value="14:00:00">14:00 – 15:00</option>
+                                <option value="15:00:00">15:00 – 16:00</option>
+                                <option value="16:00:00">16:00 – 17:00</option>
+
+                            </select>
 
                         </div>
 
@@ -970,6 +1252,11 @@ function h($valor) {
 
                     </div>
 
+                    <p class="small-text muted">
+                        La atención para entregas y recolecciones es de lunes a sábado,
+                        de 09:00 a 17:00 horas. No se realizan entregas los domingos.
+                    </p>
+
                 </div>
 
             </div>
@@ -979,6 +1266,18 @@ function h($valor) {
             </p>
 
             <div class="form-feedback" id="formFeedback" role="status"></div>
+
+            <a
+                id="downloadReceipt"
+                class="btn btn-dark btn-full"
+                href="#"
+                target="_blank"
+                rel="noopener"
+                style="display: none;">
+
+                Descargar comprobante PDF ↓
+
+            </a>
 
             <button
                 type="submit"
@@ -991,10 +1290,10 @@ function h($valor) {
             </button>
 
             <p class="small-text muted">
-                Las existencias no se descuentan hasta que el administrador confirme el pedido.
+                El inventario se actualiza al registrar el pedido.
             </p>
+            </form>
 
-        </form>
 
         <!-- RESUMEN -->
 
@@ -1113,6 +1412,7 @@ function h($valor) {
                         "transfer" => "Transferencia bancaria",
                         "cash" => "Pago en efectivo",
                         "card" => "Pago con tarjeta",
+                        "mercadopago" => "Mercado Pago",
                         "other" => "Crédito autorizado"
                     ];
 
@@ -1174,6 +1474,46 @@ function h($valor) {
                             </span>
 
                         </div>
+
+
+                        <!-- PAGO PENDIENTE CON MERCADO PAGO -->
+
+                        <?php if (
+                            ($pedido["payment_method"] ?? "") === "mercadopago" &&
+                            ($pedido["payment_status"] ?? "") === "pending" &&
+                            $estado !== "cancelled"
+                        ): ?>
+
+                            <div class="mp-order-actions">
+
+                                <p>
+                                    El pago con Mercado Pago de este pedido está pendiente.
+                                    Si ya pagaste, verifica tu pago; si no, puedes completarlo ahora.
+                                </p>
+
+                                <div class="mp-order-buttons">
+
+                                    <a
+                                        class="btn btn-outline"
+                                        href="mercadopago_retorno.php?<?= h(http_build_query([
+                                            "external_reference" => $pedido["order_number"]
+                                        ])) ?>">
+                                        Ya pagué, verificar pago
+                                    </a>
+
+                                    <a
+                                        class="btn btn-dark"
+                                        href="mercadopago_pagar.php?<?= h(http_build_query([
+                                            "order_id" => (int) $pedido["id"]
+                                        ])) ?>">
+                                        Pagar con Mercado Pago ↗
+                                    </a>
+
+                                </div>
+
+                            </div>
+
+                        <?php endif; ?>
 
 
                         <!-- DETALLE DESPLEGABLE -->
@@ -1278,8 +1618,9 @@ function h($valor) {
                                         <strong>Dirección:</strong>
 
                                         <?= h(
-                                            $pedido["informacion"]["Dirección de entrega"]
-                                            ?? "No especificada"
+                                            trim((string) ($pedido["delivery_address"] ?? ""))
+                                            ?: ($pedido["informacion"]["Dirección de entrega"] ?? "")
+                                            ?: "No especificada"
                                         ) ?>
                                     </p>
 
@@ -1287,8 +1628,8 @@ function h($valor) {
                                         <strong>Observaciones:</strong>
 
                                         <?= h(
-                                            $pedido["informacion"]["Observaciones"]
-                                            ?? "Sin observaciones"
+                                            ($pedido["informacion"]["Observaciones"] ?? "")
+                                            ?: "Sin observaciones"
                                         ) ?>
                                     </p>
 
@@ -1316,6 +1657,28 @@ function h($valor) {
                                             <?= h($estadoPago) ?>
                                         </span>
                                     </p>
+
+                                    <?php
+                                    $fechaPago = DateTime::createFromFormat(
+                                        "Y-m-d H:i:s",
+                                        (string) ($pedido["payment_date"] ?? "")
+                                    );
+                                    ?>
+
+                                    <?php if (
+                                        $fechaPago &&
+                                        in_array($pedido["payment_status"] ?? "", ["paid", "refunded"], true)
+                                    ): ?>
+
+                                        <p>
+                                            <strong>Fecha y hora del pago:</strong>
+
+                                            <?= h($fechaPago->format("d/m/Y")) ?>
+                                            a las
+                                            <?= h($fechaPago->format("H:i")) ?> h
+                                        </p>
+
+                                    <?php endif; ?>
 
                                 </div>
 
@@ -1395,6 +1758,55 @@ function h($valor) {
 </dialog>
 
 
+<!-- VENTANA DE AVISOS -->
+
+<dialog
+    id="notifyModal"
+    class="notify-modal"
+    data-tipo="success"
+    aria-labelledby="notifyTitle"
+    aria-describedby="notifyText">
+
+    <div class="notify-content">
+
+        <div class="notify-icon" id="notifyIcon" aria-hidden="true"></div>
+
+        <span class="eyebrow" id="notifyEyebrow"></span>
+
+        <h2 id="notifyTitle"></h2>
+
+        <p class="notify-text" id="notifyText"></p>
+
+        <div class="notify-order" id="notifyOrder" hidden>
+            <span>Número de pedido</span>
+            <strong id="notifyOrderNumber"></strong>
+        </div>
+
+        <p class="notify-status" id="notifyStatus" hidden></p>
+
+        <div class="notify-actions">
+
+            <a
+                class="btn btn-dark"
+                id="notifyReceipt"
+                href="#"
+                target="_blank"
+                rel="noopener"
+                hidden>
+                Descargar comprobante PDF ↓
+            </a>
+
+            <button type="button" class="btn btn-outline" id="notifyClose">
+                Entendido
+            </button>
+
+        </div>
+
+    </div>
+
+</dialog>
+
+
 <footer class="footer">
 
     <a href="index.php" class="logo">Footly<span>.</span></a>
@@ -1414,6 +1826,11 @@ function h($valor) {
 
     const API_PEDIDOS = "api/pedido.php";
     const CLAVE_CARRITO = "footly_cart_v1";
+
+    const CSRF_TOKEN = <?= json_encode(
+    $csrfToken,
+    JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+) ?>;
 
     const $ = id => document.getElementById(id);
 
@@ -1504,6 +1921,108 @@ function h($valor) {
 
         feedback.className = `form-feedback show ${tipo}`;
     }
+
+
+    // ==========================================
+    // VENTANA DE AVISOS
+    // ==========================================
+    // Muestra en una ventana centrada los resultados importantes
+    // (pedido registrado, pago aprobado, errores). Las validaciones
+    // del formulario se siguen mostrando arriba del formulario.
+
+    const notifyModal = $("notifyModal");
+
+    const ICONOS_AVISO = {
+        success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+        error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 7v6"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/></svg>',
+        info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="7.5" r="0.6" fill="currentColor"/><path d="M12 11v6"/></svg>',
+        loading: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>'
+    };
+
+    let avisoCerrable = true;
+
+    function mostrarVentana({
+        tipo = "success",
+        etiqueta = "",
+        titulo = "",
+        texto = "",
+        pedido = "",
+        comprobante = "",
+        cerrable = true
+    }) {
+
+        notifyModal.dataset.tipo = tipo;
+
+        $("notifyIcon").innerHTML = ICONOS_AVISO[tipo] || ICONOS_AVISO.info;
+
+        $("notifyEyebrow").textContent = etiqueta;
+
+        $("notifyTitle").textContent = titulo;
+
+        $("notifyText").textContent = texto;
+
+        $("notifyOrderNumber").textContent = pedido;
+
+        $("notifyOrder").hidden = !pedido;
+
+        const enlace = $("notifyReceipt");
+
+        enlace.hidden = !comprobante;
+
+        if (comprobante) {
+            enlace.href = comprobante;
+        }
+
+        avisoCerrable = cerrable;
+
+        $("notifyClose").hidden = !cerrable;
+
+        actualizarEstadoVentana("", "");
+
+        // Dejar también el mensaje arriba del formulario como registro.
+        mostrarMensaje(
+            [titulo, texto].filter(Boolean).join(" "),
+            tipo === "loading" ? "info" : tipo
+        );
+
+        if (!notifyModal.open) {
+            notifyModal.showModal();
+        }
+
+        if (cerrable) {
+            $("notifyClose").focus();
+        }
+    }
+
+    // Línea de estado debajo del número de pedido (envío del correo).
+    function actualizarEstadoVentana(texto, estado = "loading") {
+
+        const linea = $("notifyStatus");
+
+        linea.textContent = texto;
+
+        linea.dataset.estado = estado;
+
+        linea.hidden = !texto;
+    }
+
+    $("notifyClose").addEventListener("click", () => {
+        notifyModal.close();
+    });
+
+    // Cerrar con Escape solo cuando la ventana lo permite.
+    notifyModal.addEventListener("cancel", event => {
+        if (!avisoCerrable) {
+            event.preventDefault();
+        }
+    });
+
+    // Cerrar al hacer clic fuera de la ventana.
+    notifyModal.addEventListener("click", event => {
+        if (event.target === notifyModal && avisoCerrable) {
+            notifyModal.close();
+        }
+    });
 
     function obtenerSeleccionados() {
 
@@ -1849,13 +2368,216 @@ function h($valor) {
     });
 
 
+   
+    // ==========================================
+    // CONFIGURACIÓN DE ENTREGA
+    // ==========================================
+
+    const entregaSelect = $("entrega");
+    const destinoSelect = $("destinoEntrega");
+    const destinoContainer = $("destinoContainer");
+    const direccionInput = $("direccion");
+    const fechaEntregaInput = $("fechaEntrega");
+    const horarioEntregaSelect = $("horarioEntrega");
+
+    const DIRECCION_DISTRIBUIDORA =
+        "Heroico Colegio Militar 3, Centro, Pinal de Amoles, Querétaro, México";
+
+    const HORARIOS_ENTREGA = [
+        "09:00:00",
+        "10:00:00",
+        "11:00:00",
+        "12:00:00",
+        "13:00:00",
+        "14:00:00",
+        "15:00:00",
+        "16:00:00"
+    ];
+
+    // Fecha mínima: hoy.
+    function establecerFechaMinima() {
+
+        const ahora = new Date();
+
+        const anio = ahora.getFullYear();
+        const mes = String(ahora.getMonth() + 1).padStart(2, "0");
+        const dia = String(ahora.getDate()).padStart(2, "0");
+
+        fechaEntregaInput.min = `${anio}-${mes}-${dia}`;
+    }
+
+    // Actualizar dirección según el destino seleccionado.
+    function actualizarDireccion() {
+
+        if (!destinoSelect || !direccionInput) return;
+
+        const opcion = destinoSelect.selectedOptions[0];
+
+        if (!opcion || !destinoSelect.value) {
+
+            direccionInput.value = "";
+
+            return;
+        }
+
+        if (destinoSelect.value === "negocio") {
+
+            direccionInput.value =
+                opcion.dataset.address || "";
+
+        } else {
+
+            direccionInput.value = DIRECCION_DISTRIBUIDORA;
+
+        }
+    }
+
+    // Solo permitir destinos autorizados para cada modalidad.
+    function actualizarOpcionesDestino() {
+
+        if (!destinoSelect) return;
+
+        const esRecoleccion =
+            entregaSelect.value === "Recoger en sucursal";
+
+        if (esRecoleccion) {
+
+            destinoSelect.value = "distribuidora";
+
+            destinoSelect.disabled = true;
+
+            if (destinoContainer) {
+                destinoContainer.style.display = "none";
+            }
+
+        } else {
+
+            destinoSelect.disabled = false;
+
+            if (destinoContainer) {
+                destinoContainer.style.display = "";
+            }
+
+        }
+
+        actualizarDireccion();
+    }
+
+    // Actualizar horarios disponibles.
+    function actualizarHorarios() {
+
+        if (!fechaEntregaInput || !horarioEntregaSelect) return;
+
+        const fechaSeleccionada = fechaEntregaInput.value;
+
+        const ahora = new Date();
+
+        const fechaHoy =
+            `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}-${String(ahora.getDate()).padStart(2, "0")}`;
+
+        // Recuperar el horario previamente seleccionado.
+        const horarioAnterior = horarioEntregaSelect.value;
+
+        const fecha = fechaSeleccionada
+            ? new Date(`${fechaSeleccionada}T12:00:00`)
+            : null;
+
+        const esDomingo = fecha && fecha.getDay() === 0;
+
+        if (esDomingo) {
+
+            horarioEntregaSelect.value = "";
+
+            horarioEntregaSelect.disabled = true;
+
+            mostrarMensaje(
+                "No se permiten entregas ni recolecciones los domingos.",
+                "error"
+            );
+
+            return;
+        }
+
+        horarioEntregaSelect.disabled = false;
+
+        let horarioDisponible = false;
+
+        Array.from(horarioEntregaSelect.options).forEach(opcion => {
+
+            if (!opcion.value) return;
+
+            let deshabilitado = false;
+
+            if (
+                fechaSeleccionada &&
+                fechaSeleccionada === fechaHoy
+            ) {
+
+                const [hora, minuto] = opcion.value
+                    .split(":")
+                    .map(Number);
+
+                const inicioIntervalo = new Date();
+
+                inicioIntervalo.setHours(hora, minuto, 0, 0);
+
+                if (inicioIntervalo <= ahora) {
+                    deshabilitado = true;
+                }
+
+            }
+
+            opcion.disabled = deshabilitado;
+
+            if (
+                opcion.value === horarioAnterior &&
+                !deshabilitado
+            ) {
+                horarioDisponible = true;
+            }
+
+        });
+
+        if (!horarioDisponible) {
+            horarioEntregaSelect.value = "";
+        }
+
+    }
+
+    // Eventos de entrega.
+    entregaSelect.addEventListener(
+        "change",
+        actualizarOpcionesDestino
+    );
+
+    destinoSelect.addEventListener(
+        "change",
+        actualizarDireccion
+    );
+
+    fechaEntregaInput.addEventListener(
+        "change",
+        actualizarHorarios
+    );
+
+    establecerFechaMinima();
+
+    actualizarOpcionesDestino();
+
+    actualizarHorarios();
+
+
+    // ==========================================
     // REGISTRAR PEDIDO
+    // ==========================================
 
     form.addEventListener("submit", async event => {
 
         event.preventDefault();
 
         feedback.className = "form-feedback";
+
+        document.getElementById("downloadReceipt").style.display = "none";
 
         carrito = leerCarrito();
 
@@ -1875,10 +2597,61 @@ function h($valor) {
 
         if (!form.reportValidity()) return;
 
+        // Validar fecha y horario.
+        if (!fechaEntregaInput.value || !horarioEntregaSelect.value) {
+
+            mostrarMensaje(
+                "Selecciona una fecha y un horario para tu pedido.",
+                "error"
+            );
+
+            return;
+        }
+
+        const fechaSeleccionada = new Date(
+            `${fechaEntregaInput.value}T12:00:00`
+        );
+
+        if (fechaSeleccionada.getDay() === 0) {
+
+            mostrarMensaje(
+                "No se permiten entregas ni recolecciones los domingos.",
+                "error"
+            );
+
+            return;
+        }
+
+        // Validar destino.
+        if (!destinoSelect.value) {
+
+            mostrarMensaje(
+                "Selecciona una dirección de entrega válida.",
+                "error"
+            );
+
+            return;
+        }
+
+        // La recolección solo puede realizarse en sucursal.
+        if (
+            entregaSelect.value === "Recoger en sucursal" &&
+            destinoSelect.value !== "distribuidora"
+        ) {
+
+            mostrarMensaje(
+                "La recolección debe realizarse en la sucursal.",
+                "error"
+            );
+
+            return;
+        }
+
         const variantesEnviadas = seleccionados.map(producto =>
             String(producto.variant_id)
         );
 
+        // Preparar información del pedido.
         const datos = {
 
             items: seleccionados.map(producto => ({
@@ -1889,16 +2662,21 @@ function h($valor) {
 
             })),
 
-            entrega: $("entrega").value,
+            entrega: entregaSelect.value,
 
             pago: $("pago").value,
 
-            direccion: $("direccion").value.trim(),
+            destinoEntrega: destinoSelect.value,
+
+            fechaEntrega: fechaEntregaInput.value,
+
+            horarioEntrega: horarioEntregaSelect.value,
 
             observaciones: $("observaciones").value.trim()
 
         };
 
+        // Validar productos.
         const datosInvalidos = datos.items.some(item =>
 
             !Number.isInteger(item.variant_id) ||
@@ -1950,8 +2728,7 @@ function h($valor) {
 
             }
 
-            // CONSERVAR LOS PRODUCTOS NO ENVIADOS
-
+            // CONSERVAR LOS PRODUCTOS NO ENVIADOS.
             const carritoActualizado = leerCarrito().filter(producto =>
 
                 !variantesEnviadas.includes(
@@ -1969,15 +2746,118 @@ function h($valor) {
 
             form.reset();
 
+            establecerFechaMinima();
+
+            actualizarOpcionesDestino();
+
+            actualizarHorarios();
+
             actualizarCarrito();
 
-            mostrarMensaje(
+            // PAGO CON MERCADO PAGO: LLEVAR AL CLIENTE A PAGAR.
+            // El comprobante se envía cuando regrese con el pago aprobado.
 
-                `¡Solicitud registrada! Número de pedido: ${resultado.order_number}. Los productos no seleccionados permanecen en tu carrito.`,
+            if (resultado.mp_init_point) {
 
-                "success"
+                mostrarVentana({
+                    tipo: "loading",
+                    etiqueta: "PAGO CON MERCADO PAGO",
+                    titulo: "Te llevamos a Mercado Pago",
+                    texto: "Tu pedido quedó registrado. En un momento se abrirá la página de pago para que lo completes.",
+                    pedido: resultado.order_number,
+                    cerrable: false
+                });
 
-            );
+                setTimeout(() => {
+                    window.location.href = resultado.mp_init_point;
+                }, 1800);
+
+                return;
+            }
+
+
+            // MOSTRAR CONFIRMACIÓN DEL PEDIDO.
+
+            // PREPARAR DESCARGA DEL COMPROBANTE.
+
+            const urlComprobante =
+                `api/comprobante_pdf.php?order_id=${encodeURIComponent(resultado.order_id)}`;
+
+            const enlaceComprobante = document.getElementById("downloadReceipt");
+
+            enlaceComprobante.href = urlComprobante;
+
+            enlaceComprobante.style.display = "inline-flex";
+
+            mostrarVentana({
+                tipo: "success",
+                etiqueta: "SOLICITUD REGISTRADA",
+                titulo: "¡Pedido registrado!",
+                texto: carritoActualizado.length > 0
+                    ? "Recibimos tu solicitud. Los productos que no seleccionaste siguen en tu carrito."
+                    : "Recibimos tu solicitud. Puedes consultarla cuando quieras en Mis pedidos.",
+                pedido: resultado.order_number,
+                comprobante: urlComprobante
+            });
+
+            actualizarEstadoVentana("Enviando tu comprobante a tu correo…", "loading");
+
+            // ENVIAR EL COMPROBANTE POR CORREO.
+            // Este proceso es independiente del registro del pedido.
+
+            
+try {
+
+    const respuestaCorreo = await fetch("api/comprobante_pdf.php", {
+
+        method: "POST",
+
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": CSRF_TOKEN
+        },
+
+        body: JSON.stringify({
+            order_id: resultado.order_id
+        })
+
+    });
+
+    const resultadoCorreo = await respuestaCorreo.json();
+
+    if (!respuestaCorreo.ok || !resultadoCorreo.exito) {
+
+        throw new Error(
+            resultadoCorreo.mensaje ||
+            "No fue posible enviar el comprobante."
+        );
+
+    }
+
+    mostrarMensaje(
+        `¡Pedido ${resultado.order_number} registrado! Tu comprobante también fue enviado correctamente a tu correo.`,
+        "success"
+    );
+
+    actualizarEstadoVentana("Te enviamos el comprobante a tu correo.", "ok");
+
+} catch (errorCorreo) {
+
+    console.error(
+        "Error al enviar el comprobante por correo:",
+        errorCorreo
+    );
+
+    mostrarMensaje(
+        `Tu pedido ${resultado.order_number} quedó registrado correctamente, pero no fue posible enviar el correo. Puedes descargar tu comprobante con el botón.`,
+        "info"
+    );
+
+    actualizarEstadoVentana("No pudimos enviar el correo. Descarga tu comprobante con el botón.", "warn");
+
+}
+
+
 
             window.scrollTo({
 
@@ -1989,7 +2869,12 @@ function h($valor) {
 
         } catch (error) {
 
-            mostrarMensaje(error.message, "error");
+            mostrarVentana({
+                tipo: "error",
+                etiqueta: "PEDIDO NO REGISTRADO",
+                titulo: "No pudimos registrar tu pedido",
+                texto: error.message
+            });
 
             actualizarCarrito();
 
@@ -2005,6 +2890,7 @@ function h($valor) {
     });
 
 
+
     // DETECTAR CAMBIOS DEL CARRITO DESDE OTRAS PESTAÑAS
 
     window.addEventListener("storage", event => {
@@ -2016,11 +2902,126 @@ function h($valor) {
         }
 
     });
-
+    
 
     // CARGAR CARRITO AL ABRIR LA PÁGINA
 
     actualizarCarrito();
+
+
+    // ==========================================
+    // RESULTADO DEL PAGO CON MERCADO PAGO
+    // ==========================================
+    // mercadopago_retorno.php confirma el pago con Mercado Pago y
+    // regresa a esta página con el resultado en la URL.
+
+    async function procesarRetornoMercadoPago() {
+
+        const parametros = new URLSearchParams(window.location.search);
+
+        const resultadoMP = parametros.get("mp");
+
+        if (!resultadoMP) {
+            return;
+        }
+
+        const numeroPedido = parametros.get("pedido") || "";
+
+        const orderId = Number.parseInt(parametros.get("order_id") || "", 10);
+
+        // Limpiar la URL para no repetir el proceso al recargar.
+        window.history.replaceState({}, "", window.location.pathname);
+
+        // [tipo, título, texto]
+        const mensajes = {
+            pendiente: ["info", "Pago en revisión", "Mercado Pago está revisando tu pago. En cuanto se confirme, podrás verificarlo en Mis pedidos."],
+            rechazado: ["error", "Pago rechazado", "Mercado Pago rechazó el pago. Tu pedido sigue registrado como pendiente de pago; puedes intentarlo de nuevo desde Mis pedidos."],
+            cancelado: ["info", "Pago no completado", "No se completó el pago. Tu pedido sigue registrado como pendiente de pago."],
+            sin_pago: ["info", "Aún no vemos tu pago", "Si acabas de pagar, espera unos minutos y vuelve a verificar. Si no has pagado, usa el botón \"Pagar con Mercado Pago\" en Mis pedidos."],
+            ya_pagado: ["success", "Este pedido ya está pagado", "No es necesario volver a pagarlo."],
+            error_pago: ["error", "No se pudo abrir el pago", "No fue posible abrir el pago en Mercado Pago. Intenta de nuevo en unos minutos."],
+            error: ["error", "No pudimos confirmar el pago", "Si se realizó un cargo, contáctanos con tu número de pedido."]
+        };
+
+        if (resultadoMP !== "aprobado") {
+
+            const [tipo, titulo, texto] = mensajes[resultadoMP] || mensajes.error;
+
+            mostrarVentana({
+                tipo,
+                etiqueta: "PAGO CON MERCADO PAGO",
+                titulo,
+                texto,
+                pedido: numeroPedido
+            });
+
+            return;
+        }
+
+        if (!Number.isInteger(orderId) || orderId <= 0) {
+            return;
+        }
+
+        // Pago aprobado: mostrar comprobante y enviarlo por correo.
+
+        const urlComprobante =
+            `api/comprobante_pdf.php?order_id=${encodeURIComponent(orderId)}`;
+
+        const enlaceComprobante = $("downloadReceipt");
+
+        enlaceComprobante.href = urlComprobante;
+
+        enlaceComprobante.style.display = "inline-flex";
+
+        mostrarVentana({
+            tipo: "success",
+            etiqueta: "PAGO CON MERCADO PAGO",
+            titulo: "¡Pago aprobado!",
+            texto: "Tu pedido quedó pagado con Mercado Pago.",
+            pedido: numeroPedido,
+            comprobante: urlComprobante
+        });
+
+        actualizarEstadoVentana("Enviando tu comprobante a tu correo…", "loading");
+
+        try {
+
+            const respuestaCorreo = await fetch("api/comprobante_pdf.php", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": CSRF_TOKEN
+                },
+                body: JSON.stringify({ order_id: orderId })
+            });
+
+            const resultadoCorreo = await respuestaCorreo.json();
+
+            if (!respuestaCorreo.ok || !resultadoCorreo.exito) {
+                throw new Error(resultadoCorreo.mensaje || "No fue posible enviar el comprobante.");
+            }
+
+            mostrarMensaje(
+                `¡Pago aprobado! Tu pedido ${numeroPedido} quedó pagado con Mercado Pago y el comprobante fue enviado a tu correo.`,
+                "success"
+            );
+
+            actualizarEstadoVentana("Te enviamos el comprobante a tu correo.", "ok");
+
+        } catch (errorCorreo) {
+
+            console.error("Error al enviar el comprobante por correo:", errorCorreo);
+
+            mostrarMensaje(
+                `¡Pago aprobado! Tu pedido ${numeroPedido} quedó pagado con Mercado Pago, pero no fue posible enviar el correo. Puedes descargar tu comprobante con el botón.`,
+                "success"
+            );
+
+            actualizarEstadoVentana("No pudimos enviar el correo. Descarga tu comprobante con el botón.", "warn");
+        }
+    }
+
+    procesarRetornoMercadoPago();
 
 })();
 

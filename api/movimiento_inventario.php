@@ -1,6 +1,8 @@
-
 <?php
 header('Content-Type: application/json; charset=utf-8');
+
+require_once __DIR__ . '/../auth.php';
+verificarRol("admin");
 
 require_once __DIR__ . '/../conexion.php';
 
@@ -25,6 +27,7 @@ try {
     );
 
     $tipo = $datos['movement_type'] ?? '';
+
     $cantidad = filter_var(
         $datos['quantity'] ?? null,
         FILTER_VALIDATE_INT
@@ -52,18 +55,24 @@ try {
         throw new InvalidArgumentException('Las notas no pueden superar 255 caracteres.');
     }
 
+    $userId = (int) $_SESSION['user_id'];
+
     $conexion->beginTransaction();
 
-    // Bloquear la variante mientras se calcula el nuevo inventario.
+    // Bloquear la variante mientras se actualiza el inventario.
     $consulta = $conexion->prepare("
         SELECT stock
         FROM product_variants
-        WHERE id = :id AND is_active = 1
+        WHERE id = :id
+          AND is_active = 1
         FOR UPDATE
     ");
 
-    $consulta->execute(['id' => $variantId]);
-    $variante = $consulta->fetch();
+    $consulta->execute([
+        'id' => $variantId
+    ]);
+
+    $variante = $consulta->fetch(PDO::FETCH_ASSOC);
 
     if (!$variante) {
         throw new RuntimeException('No se encontró la variante seleccionada.');
@@ -72,21 +81,27 @@ try {
     $stockActual = (int) $variante['stock'];
 
     if ($tipo === 'in') {
+
         $nuevoStock = $stockActual + $cantidad;
         $cantidadMovimiento = $cantidad;
+
     } elseif ($tipo === 'out') {
+
         if ($cantidad > $stockActual) {
             throw new RuntimeException('No hay existencias suficientes para realizar esta salida.');
         }
 
         $nuevoStock = $stockActual - $cantidad;
         $cantidadMovimiento = $cantidad;
+
     } else {
-        // En un ajuste, quantity representa la existencia final deseada.
+
+        // La cantidad representa el stock final deseado.
         $nuevoStock = $cantidad;
         $cantidadMovimiento = $nuevoStock - $stockActual;
     }
 
+    // Actualizar existencias.
     $actualizar = $conexion->prepare("
         UPDATE product_variants
         SET stock = :stock
@@ -98,17 +113,37 @@ try {
         'id' => $variantId
     ]);
 
+    // Registrar el movimiento con responsable y existencias.
     $registrar = $conexion->prepare("
-        INSERT INTO inventory_movements
-            (variant_id, user_id, order_id, movement_type, quantity, notes)
-        VALUES
-            (:variant_id, NULL, NULL, :movement_type, :quantity, :notes)
+        INSERT INTO inventory_movements (
+            variant_id,
+            user_id,
+            order_id,
+            movement_type,
+            quantity,
+            stock_before,
+            stock_after,
+            notes
+        )
+        VALUES (
+            :variant_id,
+            :user_id,
+            NULL,
+            :movement_type,
+            :quantity,
+            :stock_before,
+            :stock_after,
+            :notes
+        )
     ");
 
     $registrar->execute([
         'variant_id' => $variantId,
+        'user_id' => $userId,
         'movement_type' => $tipo,
         'quantity' => $cantidadMovimiento,
+        'stock_before' => $stockActual,
+        'stock_after' => $nuevoStock,
         'notes' => $notas !== '' ? $notas : null
     ]);
 
@@ -119,33 +154,43 @@ try {
         'message' => 'Movimiento registrado correctamente.',
         'previous_stock' => $stockActual,
         'new_stock' => $nuevoStock
-    ]);
+    ], JSON_UNESCAPED_UNICODE);
 
 } catch (InvalidArgumentException $e) {
+
     if ($conexion->inTransaction()) {
         $conexion->rollBack();
     }
 
     http_response_code(400);
-    echo json_encode(['error' => $e->getMessage()]);
+
+    echo json_encode([
+        'error' => $e->getMessage()
+    ], JSON_UNESCAPED_UNICODE);
 
 } catch (RuntimeException $e) {
+
     if ($conexion->inTransaction()) {
         $conexion->rollBack();
     }
 
     http_response_code(400);
-    echo json_encode(['error' => $e->getMessage()]);
+
+    echo json_encode([
+        'error' => $e->getMessage()
+    ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
+
     if ($conexion->inTransaction()) {
         $conexion->rollBack();
     }
 
-    error_log($e->getMessage());
+    error_log('Error en movimiento de inventario: ' . $e->getMessage());
 
     http_response_code(500);
+
     echo json_encode([
         'error' => 'No fue posible registrar el movimiento.'
-    ]);
+    ], JSON_UNESCAPED_UNICODE);
 }

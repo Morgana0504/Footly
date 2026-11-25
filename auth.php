@@ -1,17 +1,12 @@
 <?php
 
-// Evitar que se envíe contenido antes de iniciar la sesión.
 if (session_status() === PHP_SESSION_NONE) {
-    if (!headers_sent()) {
-        session_start();
-    } else {
-        error_log("No se pudo iniciar la sesión: ya se enviaron encabezados.");
-    }
+    session_start();
 }
 
 function verificarRol($rolRequerido) {
 
-    // Verificar que exista una sesión iniciada.
+    // Verificar que exista una sesión iniciada
     if (
         !isset($_SESSION["user_id"]) ||
         !isset($_SESSION["rol"])
@@ -20,7 +15,7 @@ function verificarRol($rolRequerido) {
         exit;
     }
 
-    // Verificar que el usuario tenga el rol requerido.
+    // Verificar que el usuario tenga el rol requerido
     if ($_SESSION["rol"] !== $rolRequerido) {
 
         if ($_SESSION["rol"] === "admin") {

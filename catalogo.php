@@ -16,7 +16,7 @@ verificarRol("customer");
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="CSS/general.css">
-    <link rel="stylesheet" href="CSS/catalogo.css">
+    <link rel="stylesheet" href="CSS/catalogo.css?v=2">
     <link rel="stylesheet" href="CSS/responsive.css">
 
     <style>
@@ -283,6 +283,8 @@ verificarRol("customer");
             }
         }
     </style>
+    <link rel="stylesheet" href="CSS/notificaciones.css">
+    <script src="JS/notificaciones.js"></script>
 </head>
 
 <body>
@@ -300,14 +302,20 @@ verificarRol("customer");
     </nav>
 
     <div class="account-actions">
-        <span>
-            Hola, <?= htmlspecialchars($_SESSION["nombre"]) ?>
-        </span>
 
-        <a href="logout.php" class="btn btn-dark">
-            Cerrar sesión ↗
-        </a>
-    </div>
+    <span>
+        Hola, <?= htmlspecialchars($_SESSION["nombre"], ENT_QUOTES, "UTF-8") ?>
+    </span>
+
+    <a href="perfil.php" class="text-link">
+        Mi perfil
+    </a>
+
+    <a href="logout.php" class="btn btn-dark">
+        Cerrar sesión ↗
+    </a>
+
+</div>
 
 </header>
 
@@ -346,6 +354,19 @@ verificarRol("customer");
                     placeholder="Ej. Air, Street, NR-001"
                     autocomplete="off"
                 >
+
+                <div class="favorites-nav">
+                    <button
+                        type="button"
+                        id="verFavoritos"
+                        class="favorites-nav-button"
+                        aria-pressed="false"
+                    >
+                        <span class="favorites-nav-icon">♥</span>
+                        <span>Mis favoritos</span>
+                        <span id="contadorFavoritos" class="favorites-count">0</span>
+                    </button>
+                </div>
 
                 <div class="filter-group">
 
@@ -481,6 +502,7 @@ verificarRol("customer");
                         <option value="precio-asc">Precio: menor a mayor</option>
                         <option value="precio-desc">Precio: mayor a menor</option>
                         <option value="nombre">Nombre del modelo</option>
+                        <option value="favoritos">Favoritos</option>
                     </select>
 
                 </label>
@@ -606,7 +628,9 @@ verificarRol("customer");
 
 const API_CATALOGO = "api/catalogo.php";
 const CLAVE_CARRITO = "footly_cart_v1";
+const API_FAVORITOS = "api/favoritos.php";
 
+let favoritos = new Set();
 let productos = [];
 let productoActual = null;
 let varianteActual = null;
@@ -616,6 +640,10 @@ const buscador = document.getElementById("buscar");
 const selectorOrden = document.getElementById("orden");
 const contenedor = document.getElementById("productGrid");
 const contador = document.getElementById("resultCount");
+const botonVerFavoritos = document.getElementById("verFavoritos");
+const contadorFavoritos = document.getElementById("contadorFavoritos");
+
+let vistaFavoritosActiva = false;
 
 const formatoPrecio = new Intl.NumberFormat("es-MX", {
     style: "currency",
@@ -640,6 +668,126 @@ const modalSubtotal = document.getElementById("modalSubtotal");
 const confirmAddCart = document.getElementById("confirmAddCart");
 
 /* ================= FUNCIONES GENERALES ================= */
+
+/* ================= FAVORITOS ================= */
+
+async function cargarFavoritos() {
+
+    try {
+
+        const respuesta = await fetch(API_FAVORITOS, {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
+
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok || !datos.exito) {
+            throw new Error(
+                datos.mensaje || "No fue posible consultar los favoritos."
+            );
+        }
+
+       favoritos = new Set(
+            datos.favoritos.map(item =>
+                Number(
+                    typeof item === "object" ? item.product_id : item
+                )
+            )
+        );
+
+    } catch (error) {
+
+        console.error("Error al cargar favoritos:", error);
+
+        favoritos = new Set();
+
+    }
+}
+
+
+async function cambiarFavorito(productId, boton) {
+
+    const id = Number(productId);
+
+    if (!id || boton.disabled) return;
+
+    const yaEsFavorito = favoritos.has(id);
+
+    boton.disabled = true;
+
+    try {
+
+        const respuesta = await fetch(API_FAVORITOS, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify({
+                accion: yaEsFavorito ? "eliminar" : "agregar",
+                product_id: id
+            })
+        });
+
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok || !datos.exito) {
+            throw new Error(
+                datos.mensaje || "No fue posible actualizar los favoritos."
+            );
+        }
+
+        if (yaEsFavorito) {
+            favoritos.delete(id);
+        } else {
+            favoritos.add(id);
+        }
+
+        actualizarBotonFavorito(boton, id);
+        aplicarFiltros();
+
+    } catch (error) {
+
+        console.error("Error al actualizar favorito:", error);
+
+        await FootlyNotifications.alert(error.message, "error");
+
+    } finally {
+
+        boton.disabled = false;
+
+    }
+}
+
+
+function actualizarBotonFavorito(boton, productId) {
+
+    const esFavorito = favoritos.has(Number(productId));
+
+    boton.classList.toggle("is-favorite", esFavorito);
+
+    boton.textContent = esFavorito ? "♥" : "♡";
+
+    boton.setAttribute(
+        "aria-pressed",
+        esFavorito ? "true" : "false"
+    );
+
+    boton.setAttribute(
+        "aria-label",
+        esFavorito
+            ? "Quitar de favoritos"
+            : "Agregar a favoritos"
+    );
+
+    boton.title = esFavorito
+        ? "Quitar de favoritos"
+        : "Agregar a favoritos";
+
+}
 
 function stockTotal(producto) {
     return producto.variantes.reduce(
@@ -749,7 +897,19 @@ function crearTarjeta(producto) {
                     onerror="this.src='https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=700&q=80'"
                 >
 
+                <button
+                    type="button"
+                    class="favorite-toggle ${favoritos.has(Number(producto.id)) ? "is-favorite" : ""}"
+                    data-product-id="${Number(producto.id)}"
+                    aria-label="${favoritos.has(Number(producto.id)) ? "Quitar de favoritos" : "Agregar a favoritos"}"
+                    aria-pressed="${favoritos.has(Number(producto.id)) ? "true" : "false"}"
+                    title="${favoritos.has(Number(producto.id)) ? "Quitar de favoritos" : "Agregar a favoritos"}"
+                >
+                    ${favoritos.has(Number(producto.id)) ? "♥" : "♡"}
+                </button>
+
             </div>
+
 
             <div class="product-info">
 
@@ -822,6 +982,11 @@ function aplicarFiltros() {
 
     let resultado = productos.filter(producto => {
 
+            const coincideFavorito =
+                (!vistaFavoritosActiva &&
+                selectorOrden.value !== "favoritos") ||
+                favoritos.has(Number(producto.id));
+
         const coincideTexto =
             !texto ||
             `${producto.nombre} ${producto.codigo} ${producto.descripcion}`
@@ -847,7 +1012,8 @@ function aplicarFiltros() {
             coincideTexto &&
             coincideCategoria &&
             coincideTalla &&
-            coincideDisponibilidad
+            coincideDisponibilidad &&
+            coincideFavorito
         );
     });
 
@@ -877,6 +1043,13 @@ function aplicarFiltros() {
                 ? "producto encontrado"
                 : "productos encontrados"
         }`;
+
+        contadorFavoritos.textContent = favoritos.size;
+
+        document.querySelector(".catalog-toolbar h2").innerHTML =
+            vistaFavoritosActiva
+                ? 'Mis favoritos<span>.</span>'
+                : 'Todos los modelos<span>.</span>';
 
     contenedor.innerHTML = resultado.length
         ? resultado.map(crearTarjeta).join("")
@@ -956,14 +1129,14 @@ async function cargarCatalogo() {
 
 /* ================= ABRIR VENTANA ================= */
 
-function abrirSelectorProducto(productId) {
+async function abrirSelectorProducto(productId) {
 
     productoActual = productos.find(
         p => Number(p.id) === Number(productId)
     );
 
     if (!productoActual) {
-        alert("No se encontró el producto seleccionado.");
+        await FootlyNotifications.alert("No se encontró el producto seleccionado.", "warning");
         return;
     }
 
@@ -972,7 +1145,7 @@ function abrirSelectorProducto(productId) {
     );
 
     if (!variantesDisponibles.length) {
-        alert("Este producto no tiene existencias disponibles.");
+        await FootlyNotifications.alert("Este producto no tiene existencias disponibles.", "warning");
         return;
     }
 
@@ -1177,7 +1350,7 @@ function actualizarSubtotalModal() {
 
 /* ================= AGREGAR AL CARRITO ================= */
 
-function confirmarAgregarAlPedido() {
+async function confirmarAgregarAlPedido() {
 
     if (!productoActual || !varianteActual) return;
 
@@ -1190,7 +1363,7 @@ function confirmarAgregarAlPedido() {
         cantidad > stock
     ) {
 
-        alert(`La cantidad debe estar entre 1 y ${stock} pares.`);
+        await FootlyNotifications.alert(`La cantidad debe estar entre 1 y ${stock} pares.`, "warning");
 
         return;
     }
@@ -1209,7 +1382,7 @@ function confirmarAgregarAlPedido() {
 
     } catch (error) {
 
-        alert("No fue posible leer el carrito. Intenta nuevamente.");
+        await FootlyNotifications.alert("No fue posible leer el carrito. Intenta nuevamente.", "error");
 
         console.error(error);
 
@@ -1229,14 +1402,14 @@ function confirmarAgregarAlPedido() {
         cantidadActual < 0
     ) {
 
-        alert("La cantidad registrada en el carrito no es válida.");
+        await FootlyNotifications.alert("La cantidad registrada en el carrito no es válida.", "warning");
 
         return;
     }
 
     if (cantidadActual + cantidad > stock) {
 
-        alert(
+        await FootlyNotifications.alert(
             `Ya tienes ${cantidadActual} par(es) de esta variante. ` +
             `Solo puedes agregar ${Math.max(0, stock - cantidadActual)} más.`
         );
@@ -1274,7 +1447,7 @@ function confirmarAgregarAlPedido() {
 
     } catch (error) {
 
-        alert("No fue posible guardar el producto en el carrito.");
+        await FootlyNotifications.alert("No fue posible guardar el producto en el carrito.", "error");
 
         console.error(error);
 
@@ -1283,7 +1456,7 @@ function confirmarAgregarAlPedido() {
 
     variantModal.close();
 
-    alert(
+    await FootlyNotifications.alert(
         `${cantidad} par(es) de ${productoActual.nombre} ` +
         "se agregaron correctamente al pedido."
     );
@@ -1315,6 +1488,24 @@ confirmAddCart.addEventListener(
 
 /* ================= EVENTOS DE FILTROS ================= */
 
+botonVerFavoritos.addEventListener("click", () => {
+
+    vistaFavoritosActiva = !vistaFavoritosActiva;
+
+    botonVerFavoritos.classList.toggle(
+        "active",
+        vistaFavoritosActiva
+    );
+
+    botonVerFavoritos.setAttribute(
+        "aria-pressed",
+        vistaFavoritosActiva ? "true" : "false"
+    );
+
+    aplicarFiltros();
+
+});
+
 buscador.addEventListener("input", aplicarFiltros);
 
 formulario.addEventListener("change", aplicarFiltros);
@@ -1335,23 +1526,61 @@ formulario.addEventListener("reset", () => {
 
 });
 
-selectorOrden.addEventListener("change", aplicarFiltros);
+selectorOrden.addEventListener("change", () => {
+
+    vistaFavoritosActiva = false;
+
+    botonVerFavoritos.classList.remove("active");
+    botonVerFavoritos.setAttribute("aria-pressed", "false");
+
+    aplicarFiltros();
+
+});
 
 /* ================= EVENTO DE AGREGAR PRODUCTO ================= */
 
-contenedor.addEventListener("click", e => {
+contenedor.addEventListener("click", async e => {
 
-    const boton = e.target.closest(".add-cart");
+    // Acción de favoritos
+    const botonFavorito = e.target.closest(".favorite-toggle");
 
-    if (!boton) return;
+    if (botonFavorito) {
 
-    abrirSelectorProducto(boton.dataset.productId);
+        e.preventDefault();
+        e.stopPropagation();
+
+        cambiarFavorito(
+            botonFavorito.dataset.productId,
+            botonFavorito
+        );
+
+        return;
+    }
+
+    // Acción de agregar al pedido
+    const botonCarrito = e.target.closest(".add-cart");
+
+    if (botonCarrito) {
+
+        await abrirSelectorProducto(
+            botonCarrito.dataset.productId
+        );
+
+    }
 
 });
 
 /* ================= INICIAR CATÁLOGO ================= */
 
-cargarCatalogo();
+async function iniciarCatalogo() {
+
+    await cargarFavoritos();
+
+    await cargarCatalogo();
+
+}
+
+iniciarCatalogo();
 
 </script>
 

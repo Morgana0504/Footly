@@ -10,6 +10,7 @@ $sql = "SELECT
             u.full_name,
             u.email,
             c.phone,
+            c.customer_type,
             c.company_name,
             c.address,
             c.created_at
@@ -38,6 +39,8 @@ $totalClientes = count($clientes);
     <link rel="stylesheet" href="CSS/general.css">
     <link rel="stylesheet" href="CSS/admin.css">
     <link rel="stylesheet" href="CSS/responsive.css">
+    <link rel="stylesheet" href="CSS/notificaciones.css">
+    <script src="JS/notificaciones.js"></script>
 </head>
 
 <body>
@@ -61,7 +64,7 @@ $totalClientes = count($clientes);
         </nav>
 
         <div class="sidebar-bottom">
-            <a href="perfil.html" class="admin-user">
+            <a href="perfil.php" class="admin-user">
                 <div class="avatar">A</div>
                 <div>
                     <strong><?= htmlspecialchars($_SESSION["nombre"]) ?></strong>
@@ -87,7 +90,8 @@ $totalClientes = count($clientes);
 
             <div class="admin-date">
                 <span>FECHA DE CONSULTA</span>
-                <strong>01 NOVIEMBRE 2026</strong>
+                <strong id="adminDateText">Consultando...</strong>
+                <small id="adminTimeText"></small>
             </div>
         </header>
 
@@ -179,7 +183,7 @@ $totalClientes = count($clientes);
                                 </td>
 
                                 <td>
-                                    <?php if (!empty($cliente["company_name"])): ?>
+                                   <?php if ($cliente["customer_type"] === "business"): ?>
                                         <span class="client-type business">Negocio</span>
                                     <?php else: ?>
                                         <span class="client-type">Particular</span>
@@ -202,6 +206,7 @@ $totalClientes = count($clientes);
                                             title="Modificar"
                                             data-edit-client
                                             data-id="<?= (int)$cliente['id'] ?>"
+                                            data-tipo="<?= htmlspecialchars($cliente['customer_type'], ENT_QUOTES, 'UTF-8') ?>"
                                             data-nombre="<?= htmlspecialchars($cliente['full_name'], ENT_QUOTES, 'UTF-8') ?>"
                                             data-correo="<?= htmlspecialchars($cliente['email'], ENT_QUOTES, 'UTF-8') ?>"
                                             data-telefono="<?= htmlspecialchars($cliente['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
@@ -432,125 +437,89 @@ $totalClientes = count($clientes);
 
         </section>
 
-        <!-- RESUMEN -->
+        
+<!-- RESUMEN -->
 
-        <section class="admin-panel" id="resumen">
+<section class="admin-panel" id="resumen">
 
-            <div class="panel-heading">
+    <div class="panel-heading">
+        <div>
+            <span class="section-number">05 / ANÁLISIS</span>
+            <h2>Resumen general</h2>
+            <p>Indicadores y actividad de la distribuidora.</p>
+        </div>
+    </div>
+
+    <!-- GRÁFICAS -->
+    <div class="dashboard-charts">
+
+        <!-- PEDIDOS RECIENTES -->
+        <article class="chart-box">
+
+            <div class="chart-title">
                 <div>
-                    <span class="section-number">05 / ANÁLISIS</span>
-                    <h2>Resumen general</h2>
-                    <p>Indicadores y actividad de la distribuidora.</p>
+                    <h3>Pedidos recientes</h3>
+                    <p>Distribución por estado</p>
                 </div>
             </div>
 
-            <div class="dashboard-charts">
-
-                <article class="chart-box">
-                    <div class="chart-title">
-                        <div>
-                            <h3>Pedidos recientes</h3>
-                            <p>Distribución por estado</p>
-                        </div>
-                    </div>
-
-                    <div class="order-chart">
-                        <div class="order-line">
-                            <span><i class="dot process-dot"></i>En proceso</span>
-                            <strong>18</strong>
-                        </div>
-                        <div class="mini-progress">
-                            <span class="process-progress"></span>
-                        </div>
-
-                        <div class="order-line">
-                            <span><i class="dot shipped-dot"></i>Enviados</span>
-                            <strong>32</strong>
-                        </div>
-                        <div class="mini-progress">
-                            <span class="shipped-progress"></span>
-                        </div>
-
-                        <div class="order-line">
-                            <span><i class="dot paid-dot"></i>Pagados</span>
-                            <strong>78</strong>
-                        </div>
-                        <div class="mini-progress">
-                            <span class="paid-progress"></span>
-                        </div>
-                    </div>
-
-                    <div class="chart-bottom">
-                        Total de pedidos <strong>128</strong>
-                    </div>
-                </article>
-
-                <article class="chart-box">
-                    <div class="chart-title">
-                        <div>
-                            <h3>Ventas de los últimos 7 días</h3>
-                            <p>Comportamiento de ventas por día</p>
-                        </div>
-                    </div>
-
-                    <div class="sales-graph">
-                        <div class="graph-y">
-                            <span>$6 mil</span>
-                            <span>$4 mil</span>
-                            <span>$2 mil</span>
-                            <span>$0</span>
-                        </div>
-
-                        <div class="graph-bars">
-                            <div class="graph-item"><div class="graph-bar b1" title="$2,000"></div><span>Lun</span></div>
-                            <div class="graph-item"><div class="graph-bar b2" title="$2,800"></div><span>Mar</span></div>
-                            <div class="graph-item"><div class="graph-bar b3" title="$3,200"></div><span>Mié</span></div>
-                            <div class="graph-item"><div class="graph-bar b4" title="$3,800"></div><span>Jue</span></div>
-                            <div class="graph-item"><div class="graph-bar b5" title="$4,500"></div><span>Vie</span></div>
-                            <div class="graph-item"><div class="graph-bar b6" title="$5,100"></div><span>Sáb</span></div>
-                            <div class="graph-item"><div class="graph-bar b7" title="$3,600"></div><span>Dom</span></div>
-                        </div>
-                    </div>
-
-                    <div class="chart-bottom">
-                        Ventas totales <strong>$25,000.00</strong>
-                    </div>
-                </article>
-
+            <div class="order-chart" id="ordersByStatusChart">
+                <p>Consultando pedidos...</p>
             </div>
 
-            <div class="recent-activity">
-                <h3>Actividad reciente</h3>
+            <div class="chart-bottom">
+                Total de pedidos
+                <strong id="ordersChartTotal">—</strong>
+            </div>
 
-                <div class="activity-row">
-                    <span class="activity-icon">＋</span>
-                    <div>
-                        <strong>Nuevo cliente registrado</strong>
-                        <p>Lucas Morel fue agregado al directorio.</p>
-                    </div>
-                    <small>Hoy</small>
-                </div>
+        </article>
 
-                <div class="activity-row">
-                    <span class="activity-icon">▤</span>
-                    <div>
-                        <strong>Nuevo pedido realizado</strong>
-                        <p>Se registró el pedido PED-003.</p>
-                    </div>
-                    <small>Ayer</small>
-                </div>
+        <!-- VENTAS DE LOS ÚLTIMOS 7 DÍAS -->
+        <article class="chart-box">
 
-                <div class="activity-row">
-                    <span class="activity-icon">$</span>
-                    <div>
-                        <strong>Pago confirmado</strong>
-                        <p>Se confirmó el pago del pedido PED-001.</p>
-                    </div>
-                    <small>Hace 2 días</small>
+            <div class="chart-title">
+                <div>
+                    <h3>Ventas de los últimos 7 días</h3>
+                    <p>Comportamiento de ventas por día</p>
                 </div>
             </div>
 
-        </section>
+            <div class="sales-graph">
+
+                <div class="graph-y" id="salesAxis">
+                    <span>$0</span>
+                    <span>$0</span>
+                    <span>$0</span>
+                    <span>$0</span>
+                </div>
+
+                <div class="graph-bars" id="salesBars">
+                    <p>Consultando ventas...</p>
+                </div>
+
+            </div>
+
+            <div class="chart-bottom">
+                Ventas totales
+                <strong id="salesTotal">—</strong>
+            </div>
+
+        </article>
+
+    </div>
+
+    <!-- ACTIVIDAD RECIENTE -->
+    <div class="recent-activity">
+
+        <h3>Actividad reciente</h3>
+
+        <div id="recentActivityList">
+            <p>Consultando actividad...</p>
+        </div>
+
+    </div>
+
+</section>
 
         <footer class="admin-footer">
             <p>Catálogo digital de calzado</p>
@@ -613,6 +582,170 @@ $totalClientes = count($clientes);
 </div>
 
 
+</div>
+
+<!-- MODAL PARA EDITAR PRODUCTO Y VARIANTE -->
+
+<div class="inventory-modal" id="editInventoryModal" aria-hidden="true">
+    <div class="inventory-modal-backdrop" data-close-edit-modal></div>
+
+    <section class="inventory-modal-card" role="dialog" aria-modal="true" aria-labelledby="editInventoryTitle">
+
+        <div class="modal-heading">
+            <div>
+                <span class="section-number">GESTIÓN DE INVENTARIO</span>
+                <h2 id="editInventoryTitle">Editar producto</h2>
+                <p id="editInventoryInfo">Modifica los datos del producto y su variante.</p>
+            </div>
+
+            <button
+                type="button"
+                class="modal-close"
+                id="closeEditInventoryModal"
+                aria-label="Cerrar"
+            >×</button>
+        </div>
+
+        <form id="editInventoryForm">
+
+            <div class="inventory-form-grid">
+
+                <label>
+                    Modelo *
+                    <input
+                        type="text"
+                        id="editModel"
+                        maxlength="120"
+                        required
+                    >
+                </label>
+
+                <label>
+                    Marca *
+                    <input
+                        type="text"
+                        id="editBrand"
+                        maxlength="80"
+                        required
+                    >
+                </label>
+
+                <label>
+                    Categoría
+                    <input
+                        type="text"
+                        id="editCategory"
+                        maxlength="80"
+                    >
+                </label>
+
+                <label>
+                    Imagen (URL o ruta)
+                    <input
+                        type="text"
+                        id="editImageUrl"
+                        maxlength="500"
+                        placeholder="Ruta de la imagen"
+                    >
+                </label>
+
+                <label style="grid-column:1/-1">
+                    Descripción
+                    <textarea
+                        id="editDescription"
+                        rows="3"
+                    ></textarea>
+                </label>
+
+                <label>
+                    SKU *
+                    <input
+                        type="text"
+                        id="editSku"
+                        maxlength="50"
+                        required
+                    >
+                </label>
+
+                <label>
+                    Talla *
+                    <input
+                        type="text"
+                        id="editSize"
+                        maxlength="15"
+                        required
+                    >
+                </label>
+
+                <label>
+                    Color *
+                    <input
+                        type="text"
+                        id="editColor"
+                        maxlength="40"
+                        required
+                    >
+                </label>
+
+                <label>
+                    Precio *
+                    <input
+                        type="number"
+                        id="editPrice"
+                        min="0"
+                        max="99999999.99"
+                        step="0.01"
+                        required
+                    >
+                </label>
+
+                <label>
+                    Stock mínimo *
+                    <input
+                        type="number"
+                        id="editMinimum"
+                        min="0"
+                        step="1"
+                        required
+                    >
+                </label>
+
+                <label>
+                    Existencia actual
+                    <input
+                        type="text"
+                        id="editCurrentStock"
+                        readonly
+                    >
+                </label>
+
+            </div>
+
+            <p class="form-feedback" id="editInventoryFeedback" role="alert"></p>
+
+            <div class="modal-actions">
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    id="cancelEditInventory"
+                >
+                    Cancelar
+                </button>
+
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                    id="saveEditInventory"
+                >
+                    Guardar cambios
+                </button>
+            </div>
+
+        </form>
+    </section>
+</div>
+
+
 <style>
 .inventory-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
 .inventory-summary article{background:#fff;border:1px solid #e7e9e1;border-radius:12px;padding:16px}
@@ -634,6 +767,16 @@ $totalClientes = count($clientes);
 .inventory-actions{display:flex;gap:6px}
 .inventory-actions button{border:0;background:#f0f1eb;border-radius:7px;padding:7px 9px;font-size:11px;color:#252822}
 .inventory-actions button:hover{background:#d4f36a}
+
+.inventory-actions .btn-deactivate-inventory{
+    background:#fde9e7;
+    color:#b23d36;
+}
+
+.inventory-actions .btn-deactivate-inventory:hover{
+    background:#f8d2ce;
+}
+
 .inventory-actions button:disabled{opacity:.55;cursor:not-allowed}
 .inventory-history{border-top:1px solid #e7e9e1;margin-top:28px;padding-top:22px}
 .history-heading h3{font-size:15px}
@@ -654,6 +797,33 @@ $totalClientes = count($clientes);
 .inventory-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .inventory-form-grid label{display:grid;gap:6px;font-size:10px;font-weight:700;color:#55594f}
 .inventory-form-grid input,.inventory-form-grid select{width:100%;padding:11px 12px;border:1px solid #dfe2d8;border-radius:8px;background:#fff;font-size:12px;color:#171916}
+
+.inventory-form-grid textarea{
+    width:100%;
+    padding:11px 12px;
+    border:1px solid #dfe2d8;
+    border-radius:8px;
+    background:#fff;
+    font-size:12px;
+    color:#171916;
+    font-family:'Montserrat',sans-serif;
+    resize:vertical;
+}
+
+.inventory-form-grid input[readonly]{
+    background:#f0f1eb;
+    color:#777b73;
+    cursor:not-allowed;
+}
+
+#editInventoryModal .inventory-modal-card{
+    width:min(760px,100%);
+}
+
+#editInventoryModal .section-number{
+    color:#3c794e;
+}
+
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
 .btn-secondary{background:#eef0e9;color:#252822;border:0;padding:11px 17px;border-radius:8px;font-weight:700}
 .form-feedback{font-size:11px;color:#b23d36;margin-top:10px;min-height:16px}
@@ -700,6 +870,39 @@ $totalClientes = count($clientes);
     .modal-actions button{width:100%}
     .history-item{flex-direction:column;gap:4px}
 }
+
+/* BOTÓN PARA EXPANDIR ACTIVIDAD RECIENTE */
+
+.activity-toggle-container {
+    display: flex;
+    justify-content: center;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #e7e9e1;
+}
+
+.activity-toggle-btn {
+    border: 1px solid #dfe2d8;
+    background: #f7f7f2;
+    color: #171916;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.activity-toggle-btn:hover {
+    background: #d4f36a;
+    border-color: #d4f36a;
+}
+#campoEmpresa[hidden] {
+    display: none !important;
+}
+
+
 </style>
 
 <script>
@@ -787,6 +990,54 @@ $totalClientes = count($clientes);
 
         return labels[state] || "Sin estado";
     }
+
+
+    // EDICIÓN DE PRODUCTOS Y VARIANTES DE INVENTARIO
+
+    let editingInventoryProduct = null;
+
+    function abrirEdicionInventario(product) {
+        if (!product) {
+            void FootlyNotifications.alert("No se encontró la variante seleccionada.", "warning");
+            return;
+        }
+
+        editingInventoryProduct = product;
+
+        $("editInventoryForm").reset();
+        $("editInventoryFeedback").textContent = "";
+
+        $("editModel").value = product.model || "";
+        $("editBrand").value = product.brand || "";
+        $("editCategory").value = product.category || "";
+        $("editImageUrl").value = product.image_url || "";
+        $("editDescription").value = product.description || "";
+
+        $("editSku").value = product.sku || "";
+        $("editSize").value = product.size ?? "";
+        $("editColor").value = product.color || "";
+        $("editPrice").value = Number(product.price || 0).toFixed(2);
+        $("editMinimum").value = Number(product.minimum || 0);
+
+        $("editCurrentStock").value =
+            `${Number(product.stock) || 0} pares`;
+
+        $("editInventoryInfo").textContent =
+            `${product.code} · ${product.model} · Talla ${product.size} · ${product.color}`;
+
+        $("editInventoryModal").classList.add("is-open");
+        $("editInventoryModal").setAttribute("aria-hidden", "false");
+
+        $("editModel").focus();
+    }
+
+    function cerrarEdicionInventario() {
+        $("editInventoryModal").classList.remove("is-open");
+        $("editInventoryModal").setAttribute("aria-hidden", "true");
+
+        editingInventoryProduct = null;
+    }
+
 
     // PEDIDOS CONECTADOS A MYSQL
 
@@ -964,22 +1215,40 @@ $totalClientes = count($clientes);
                     { value: "completed", label: "Completado" }
                 ];
 
-                const statusSelectHTML = `
-                    <select
-                        class="order-status-select"
-                        data-order-status="${Number(order.order_id)}"
-                        aria-label="Nuevo estado del pedido"
-                    >
-                        ${statusOptions.map(option => `
-                            <option
-                                value="${option.value}"
-                                ${order.status === option.value ? "selected" : ""}
-                            >
-                                ${option.label}
-                            </option>
-                        `).join("")}
-                    </select>
-                `;
+                const pagoBloqueado = ["cancelled", "refunded"].includes(
+    String(order.payment_status || "").toLowerCase()
+);
+
+const pedidoCancelado = order.status === "cancelled";
+
+const puedeActualizarEstado = !pedidoCancelado && !pagoBloqueado;
+
+const statusSelectHTML = puedeActualizarEstado
+    ? `
+        <select
+            class="order-status-select"
+            data-order-status="${Number(order.order_id)}"
+            aria-label="Nuevo estado del pedido"
+        >
+            ${statusOptions.map(option => `
+                <option
+                    value="${option.value}"
+                    ${order.status === option.value ? "selected" : ""}
+                >
+                    ${option.label}
+                </option>
+            `).join("")}
+        </select>
+    `
+    : `
+        <span class="order-action-locked">
+            ${pedidoCancelado
+                ? "Pedido cancelado"
+                : order.payment_status === "refunded"
+                    ? "Pago reembolsado"
+                    : "Pago cancelado"}
+        </span>
+    `;
 
                 return `
                     <tr>
@@ -1019,12 +1288,14 @@ $totalClientes = count($clientes);
                             <div class="order-actions">
                                 ${statusSelectHTML}
 
-                                <button
-                                    type="button"
-                                    class="btn btn-primary"
-                                    data-update-order-status="${Number(order.order_id)}">
-                                    Actualizar estado
-                                </button>
+                                ${puedeActualizarEstado ? `
+                                    <button
+                                        type="button"
+                                        class="btn btn-primary"
+                                        data-update-order-status="${Number(order.order_id)}">
+                                        Actualizar estado
+                                    </button>
+                                ` : ""}
 
                                 <button
                                     type="button"
@@ -1032,7 +1303,17 @@ $totalClientes = count($clientes);
                                     data-detail-order="${Number(order.order_id)}">
                                     Ver detalle
                                 </button>
+
+                                <button
+                                    type="button"
+                                    class="table-btn delete"
+                                    title="Eliminar pedido"
+                                    aria-label="Eliminar pedido"
+                                    data-delete-order="${Number(order.order_id)}">
+                                    🗑
+                                </button>
                             </div>
+                        
                         </td>
                     </tr>
                 `;
@@ -1053,7 +1334,7 @@ $totalClientes = count($clientes);
         );
 
         if (!order) {
-            alert("No se encontró la información del pedido.");
+            void FootlyNotifications.alert("No se encontró la información del pedido.", "warning");
             return;
         }
 
@@ -1239,6 +1520,66 @@ $totalClientes = count($clientes);
         }
     });
 
+    // ELIMINAR PEDIDO (ELIMINACIÓN LÓGICA)
+
+$("ordersTableBody").addEventListener("click", async event => {
+    const button = event.target.closest("[data-delete-order]");
+
+    if (!button) return;
+
+    const orderId = Number(button.dataset.deleteOrder);
+
+    const order = orders.find(item =>
+        Number(item.order_id) === orderId
+    );
+
+    if (!order) {
+        await FootlyNotifications.alert("No se encontró el pedido.", "warning");
+        return;
+    }
+
+    const confirmation = await FootlyNotifications.confirm(
+        `¿Deseas eliminar el pedido ${order.order_number}?\n\nEl pedido dejará de aparecer en esta tabla, pero se conservará en la base de datos junto con su pago asociado. No se modificará el inventario.`
+    );
+
+    if (!confirmation) return;
+
+    button.disabled = true;
+
+    try {
+        const response = await fetch("api/eliminar_pedido.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify({
+                order_id: orderId
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.exito) {
+            throw new Error(
+                result.mensaje || "No fue posible eliminar el pedido."
+            );
+        }
+
+        await FootlyNotifications.alert(result.mensaje, "success");
+
+        await cargarPedidos();
+
+    } catch (error) {
+        console.error("Error al eliminar pedido:", error);
+        await FootlyNotifications.alert(error.message, "error");
+
+        await cargarPedidos();
+
+    } finally {
+        button.disabled = false;
+    }
+});
     // ACTUALIZAR ESTADO DEL PEDIDO EN MYSQL
 
     $("ordersTableBody").addEventListener("click", async event => {
@@ -1253,7 +1594,7 @@ $totalClientes = count($clientes);
         );
 
         if (!select) {
-            alert("No se encontró el selector del estado.");
+            await FootlyNotifications.alert("No se encontró el selector del estado.", "warning");
             return;
         }
 
@@ -1264,12 +1605,12 @@ $totalClientes = count($clientes);
         );
 
         if (!order) {
-            alert("No se encontró el pedido.");
+            await FootlyNotifications.alert("No se encontró el pedido.", "warning");
             return;
         }
 
         if (order.status === newStatus) {
-            alert("El pedido ya tiene ese estado.");
+            await FootlyNotifications.alert("El pedido ya tiene ese estado.", "info");
             return;
         }
 
@@ -1283,7 +1624,7 @@ $totalClientes = count($clientes);
             completed: "Completado"
         };
 
-        const confirmation = confirm(
+        const confirmation = await FootlyNotifications.confirm(
             `¿Deseas cambiar el estado del pedido ${order.order_number} de "${labels[order.status] || order.status}" a "${labels[newStatus]}"?`
         );
 
@@ -1317,14 +1658,16 @@ $totalClientes = count($clientes);
                 );
             }
 
-            alert(result.mensaje);
+            await FootlyNotifications.alert(result.mensaje, "success");
 
-            await cargarPedidos();
+            // Actualizar ambos módulos después del cambio.
+            await cargarPagos();
 
         } catch (error) {
             console.error("Error al actualizar el pedido:", error);
-            alert(error.message);
-            await cargarPedidos();
+            await FootlyNotifications.alert(error.message, "error");
+
+            await cargarPagos();
 
         } finally {
             button.disabled = false;
@@ -1398,8 +1741,22 @@ $totalClientes = count($clientes);
                                     data-movement-id="${Number(product.id)}">
                                     Movimiento
                                 </button>
+
+                                <button
+                                    type="button"
+                                    data-edit-inventory="${Number(product.id)}">
+                                    Editar
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="btn-deactivate-inventory"
+                                    data-deactivate-inventory="${Number(product.id)}">
+                                    Desactivar
+                                </button>
                             </div>
                         </td>
+
                     </tr>
                 `;
             }).join("")
@@ -1580,6 +1937,104 @@ $totalClientes = count($clientes);
 
     $("cancelProductBtn").addEventListener("click", closeModal);
 
+    
+    // EVENTOS DEL MODAL DE EDICIÓN DE INVENTARIO
+
+    $("inventoryTableBody").addEventListener("click", event => {
+        const button = event.target.closest("[data-edit-inventory]");
+
+        if (!button) return;
+
+        const product = products.find(item =>
+            String(item.id) === button.dataset.editInventory
+        );
+
+        abrirEdicionInventario(product);
+    });
+
+
+    // DESACTIVAR VARIANTES DEL INVENTARIO
+
+    $("inventoryTableBody").addEventListener("click", async event => {
+        const button = event.target.closest("[data-deactivate-inventory]");
+
+        if (!button) return;
+
+        const product = products.find(item =>
+            String(item.id) === button.dataset.deactivateInventory
+        );
+
+        if (!product) {
+            await FootlyNotifications.alert("No se encontró la variante seleccionada.", "warning");
+            return;
+        }
+
+        const confirmar = await FootlyNotifications.confirm(
+            `¿Deseas desactivar esta variante?\n\n` +
+            `${product.model} · Talla ${product.size} · ${product.color}\n\n` +
+            "Dejará de aparecer en el inventario activo y en el catálogo."
+        );
+
+        if (!confirmar) return;
+
+        button.disabled = true;
+
+        try {
+            const response = await fetch("api/desactivar_inventario.php", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    variant_id: Number(product.id)
+                })
+            });
+
+            const resultado = await response.json();
+
+            if (!response.ok || !resultado.success) {
+                throw new Error(
+                    resultado.error || "No fue posible desactivar la variante."
+                );
+            }
+
+            await cargarInventario();
+
+            await FootlyNotifications.alert(resultado.message, "success");
+
+        } catch (error) {
+            await FootlyNotifications.alert(error.message, "error");
+            button.disabled = false;
+        }
+    });
+
+    
+    $("closeEditInventoryModal").addEventListener(
+        "click",
+        cerrarEdicionInventario
+    );
+
+    $("cancelEditInventory").addEventListener(
+        "click",
+        cerrarEdicionInventario
+    );
+
+    $("editInventoryModal").addEventListener("click", event => {
+        if (event.target.hasAttribute("data-close-edit-modal")) {
+            cerrarEdicionInventario();
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+        if (
+            event.key === "Escape" &&
+            $("editInventoryModal").classList.contains("is-open")
+        ) {
+            cerrarEdicionInventario();
+        }
+    });
+
+
     $("productModal").addEventListener("click", event => {
         if (event.target.hasAttribute("data-close-modal")) {
             closeModal();
@@ -1618,6 +2073,73 @@ $totalClientes = count($clientes);
             openModal(product);
         }
     });
+
+
+    // GUARDAR CAMBIOS DE PRODUCTO Y VARIANTE
+
+    $("editInventoryForm").addEventListener("submit", async event => {
+        event.preventDefault();
+
+        if (!editingInventoryProduct) {
+            $("editInventoryFeedback").textContent =
+                "No se encontró la variante que deseas editar.";
+            return;
+        }
+
+        const saveButton = $("saveEditInventory");
+
+        const datos = {
+            variant_id: Number(editingInventoryProduct.id),
+            product_id: Number(editingInventoryProduct.product_id),
+
+            model: $("editModel").value.trim(),
+            brand: $("editBrand").value.trim(),
+            category: $("editCategory").value.trim(),
+            description: $("editDescription").value.trim(),
+            image_url: $("editImageUrl").value.trim(),
+
+            sku: $("editSku").value.trim(),
+            size: $("editSize").value.trim(),
+            color: $("editColor").value.trim(),
+            price: $("editPrice").value,
+            minimum: $("editMinimum").value
+        };
+
+        saveButton.disabled = true;
+        saveButton.textContent = "Guardando...";
+        $("editInventoryFeedback").textContent = "";
+
+        try {
+            const response = await fetch("api/editar_inventario.php", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(datos)
+            });
+
+            const resultado = await response.json();
+
+            if (!response.ok || !resultado.success) {
+                throw new Error(
+                    resultado.error || "No fue posible guardar los cambios."
+                );
+            }
+
+            cerrarEdicionInventario();
+
+            await cargarInventario();
+
+            await FootlyNotifications.alert(resultado.message || "Los cambios se guardaron correctamente.", "success");
+
+        } catch (error) {
+            $("editInventoryFeedback").textContent = error.message;
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = "Guardar cambios";
+        }
+    });
+
 
     // REGISTRAR MOVIMIENTOS EN MYSQL
 
@@ -1696,7 +2218,7 @@ $totalClientes = count($clientes);
 
             await cargarInventario();
 
-            alert("Movimiento registrado correctamente.");
+            await FootlyNotifications.alert("Movimiento registrado correctamente.", "success");
 
         } catch (error) {
             console.error("Error al registrar movimiento:", error);
@@ -1761,8 +2283,22 @@ $totalClientes = count($clientes);
                     <input type="tel" name="telefono" id="clienteTelefono" maxlength="25">
                 </label>
 
-                <label>Nombre del negocio
-                    <input type="text" name="empresa" id="clienteEmpresa" maxlength="150">
+                <label>Tipo de cliente *
+                    <select name="customer_type" id="clienteTipo" required>
+                        <option value="">Selecciona el tipo</option>
+                        <option value="particular">Particular</option>
+                        <option value="business">Negocio</option>
+                    </select>
+                </label>
+
+               <label id="campoEmpresa" hidden>
+                    Nombre del negocio *
+                    <input
+                        type="text"
+                        name="empresa"
+                        id="clienteEmpresa"
+                        maxlength="150"
+                    >
                 </label>
 
                 <label style="grid-column:1/-1">Dirección
@@ -1792,6 +2328,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const saveButton = document.getElementById('guardarCliente');
     const passwordField = document.getElementById('campoPassword');
     const passwordInput = document.getElementById('clientePassword');
+    const tipoCliente = document.getElementById('clienteTipo');
+    const campoEmpresa = document.getElementById('campoEmpresa');
+    const empresaInput = document.getElementById('clienteEmpresa');
 
     if (!modal || !form) {
         console.error('No se encontró el formulario o modal de clientes.');
@@ -1799,6 +2338,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const field = id => document.getElementById(id);
+
+    function actualizarCampoEmpresa() {
+    const esNegocio = tipoCliente.value === 'business';
+
+    campoEmpresa.hidden = !esNegocio;
+    campoEmpresa.style.display = esNegocio ? 'flex' : 'none';
+
+    empresaInput.required = esNegocio;
+
+    if (!esNegocio) {
+        empresaInput.value = '';
+    }
+}
+
+tipoCliente.addEventListener('change', actualizarCampoEmpresa);
 
     function openClientModal(mode = 'add', client = {}) {
         form.reset();
@@ -1808,8 +2362,12 @@ document.addEventListener('DOMContentLoaded', () => {
         field('clienteNombre').value = client.nombre || '';
         field('clienteCorreo').value = client.correo || '';
         field('clienteTelefono').value = client.telefono || '';
+        field('clienteTipo').value = client.tipo || '';
         field('clienteEmpresa').value = client.empresa || '';
         field('clienteDireccion').value = client.direccion || '';
+
+        actualizarCampoEmpresa();
+
 
         const editing = mode === 'edit';
 
@@ -1868,6 +2426,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 nombre: editButton.dataset.nombre,
                 correo: editButton.dataset.correo,
                 telefono: editButton.dataset.telefono,
+                tipo: editButton.dataset.tipo,
                 empresa: editButton.dataset.empresa,
                 direccion: editButton.dataset.direccion
             });
@@ -1876,7 +2435,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (deleteButton) {
-            if (!confirm('¿Deseas dar de baja a este cliente?')) return;
+            if (!await FootlyNotifications.confirm("¿Deseas dar de baja a este cliente?")) return;
 
             const data = new FormData();
             data.append('accion', 'eliminar');
@@ -1897,11 +2456,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     );
                 }
 
-                alert(result.mensaje);
+                await FootlyNotifications.alert(result.mensaje, "success");
                 window.location.reload();
 
             } catch (error) {
-                alert(error.message);
+                await FootlyNotifications.alert(error.message, "error");
             }
         }
     });
@@ -1935,7 +2494,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
             }
 
-            alert(result.mensaje);
+            await FootlyNotifications.alert(result.mensaje, "success");
             window.location.reload();
 
         } catch (error) {
@@ -1994,6 +2553,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cash: "Efectivo",
             transfer: "Transferencia",
             card: "Tarjeta",
+            mercadopago: "Mercado Pago",
             other: "Otro"
         };
 
@@ -2013,6 +2573,10 @@ document.addEventListener('DOMContentLoaded', () => {
             refunded: {
                 label: "Reembolsado",
                 css: "status-shipped"
+            },
+            cancelled: {
+                label: "Cancelado",
+                css: "status-cancelled"
             }
         };
 
@@ -2021,6 +2585,7 @@ document.addEventListener('DOMContentLoaded', () => {
             css: "status-pending"
         };
     }
+
 
     function paymentDate(value) {
         if (!value) return "—";
@@ -2086,20 +2651,31 @@ document.addEventListener('DOMContentLoaded', () => {
                     actionHTML = `
                         <button
                             type="button"
-                            class="table-btn delete"
+                            class="btn-refund"
                             title="Registrar reembolso"
                             data-payment-action="refunded"
                             data-payment-id="${Number(payment.payment_id)}">
                             Reembolsar
                         </button>
                     `;
-                } else {
+                }  else {
                     actionHTML = `
                         <span class="status status-shipped">
                             Sin acciones
                         </span>
                     `;
                 }
+
+                actionHTML += `
+                    <button
+                        type="button"
+                        class="table-btn delete"
+                        title="Eliminar pago"
+                        aria-label="Eliminar pago"
+                        data-delete-payment="${Number(payment.payment_id)}">
+                        🗑
+                    </button>
+                `;
 
                 return `
                     <tr>
@@ -2150,7 +2726,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         </td>
 
                         <td>
-                            <div class="table-actions">
+                           <div class="table-actions payment-actions">
                                 ${actionHTML}
                             </div>
                         </td>
@@ -2223,6 +2799,67 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ACTUALIZAR ESTADO DEL PAGO
 
+    // ELIMINAR PAGO (ELIMINACIÓN LÓGICA)
+
+paymentBody.addEventListener("click", async event => {
+    const button = event.target.closest("[data-delete-payment]");
+
+    if (!button) return;
+
+    const paymentId = Number(button.dataset.deletePayment);
+
+    const payment = payments.find(item =>
+        Number(item.payment_id) === paymentId
+    );
+
+    if (!payment) {
+        await FootlyNotifications.alert("No se encontró el pago.", "warning");
+        return;
+    }
+
+    const confirmation = await FootlyNotifications.confirm(
+        `¿Deseas eliminar el pago #PAG-${String(paymentId).padStart(3, "0")}?\n\nEl registro dejará de aparecer en esta tabla, pero se conservará en la base de datos. El pedido asociado y el inventario no serán modificados.`
+    );
+
+    if (!confirmation) return;
+
+    button.disabled = true;
+
+    try {
+        const response = await fetch("api/eliminar_pago.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify({
+                payment_id: paymentId
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.exito) {
+            throw new Error(
+                result.mensaje || "No fue posible eliminar el pago."
+            );
+        }
+
+        await FootlyNotifications.alert(result.mensaje, "success");
+
+        await cargarPagos();
+
+    } catch (error) {
+        console.error("Error al eliminar pago:", error);
+        await FootlyNotifications.alert(error.message, "error");
+
+        await cargarPagos();
+
+    } finally {
+        button.disabled = false;
+    }
+});
+
     paymentBody.addEventListener("click", async event => {
         const button = event.target.closest("[data-payment-action]");
 
@@ -2236,7 +2873,7 @@ document.addEventListener('DOMContentLoaded', () => {
         );
 
         if (!payment) {
-            alert("No se encontró el pago.");
+            await FootlyNotifications.alert("No se encontró el pago.", "warning");
             return;
         }
 
@@ -2245,7 +2882,7 @@ document.addEventListener('DOMContentLoaded', () => {
             refunded: "¿Confirmas que se realizó el reembolso de este pago?"
         };
 
-        if (!confirm(messages[newStatus])) return;
+        if (!await FootlyNotifications.confirm(messages[newStatus])) return;
 
         button.disabled = true;
         button.textContent = "Actualizando...";
@@ -2272,14 +2909,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
             }
 
-            alert(result.mensaje);
+            await FootlyNotifications.alert(result.mensaje, "success");
 
             await cargarPagos();
 
         } catch (error) {
             console.error("Error al actualizar pago:", error);
 
-            alert(error.message);
+            await FootlyNotifications.alert(error.message, "error");
 
             await cargarPagos();
         }
@@ -2295,6 +2932,409 @@ document.addEventListener('DOMContentLoaded', () => {
 
 })();
 </script>
+
+
+<script>
+(function () {
+
+    "use strict";
+
+    // ==========================================
+    // ELEMENTOS DEL RESUMEN
+    // ==========================================
+
+    const $ = id => document.getElementById(id);
+
+    const ordersChart = $("ordersByStatusChart");
+    const ordersTotal = $("ordersChartTotal");
+
+    const salesAxis = $("salesAxis");
+    const salesBars = $("salesBars");
+    const salesTotal = $("salesTotal");
+
+    const activityList = $("recentActivityList");
+
+    const dateText = $("adminDateText");
+    const timeText = $("adminTimeText");
+
+    // ==========================================
+    // FUNCIONES AUXILIARES
+    // ==========================================
+
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[char]);
+    }
+
+    const money = value => new Intl.NumberFormat("es-MX", {
+        style: "currency",
+        currency: "MXN",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    }).format(Number(value) || 0);
+
+    const compactMoney = value => new Intl.NumberFormat("es-MX", {
+        style: "currency",
+        currency: "MXN",
+        maximumFractionDigits: 0
+    }).format(Number(value) || 0);
+
+    // Colores diferenciados para cada estado.
+    const statusColors = {
+        pending: "#d6aa4b",
+        confirmed: "#6391c3",
+        preparing: "#b18acb",
+        ready: "#5b9e9a",
+        delivered: "#6b9b5b",
+        cancelled: "#d46b65",
+        completed: "#91a83d"
+    };
+
+    // ==========================================
+    // FECHA Y HORA
+    // ==========================================
+
+    function renderFecha(data) {
+
+        dateText.textContent = data.fecha_consulta || "—";
+        timeText.textContent = data.hora_consulta
+            ? "Hora: " + data.hora_consulta
+            : "";
+    }
+
+    // ==========================================
+    // PEDIDOS POR ESTADO
+    // ==========================================
+
+    function renderPedidos(data) {
+
+        const pedidos = Array.isArray(data.pedidos_por_estado)
+            ? data.pedidos_por_estado
+            : [];
+
+        ordersTotal.textContent = data.total_pedidos ?? 0;
+
+        if (pedidos.length === 0) {
+            ordersChart.innerHTML =
+                "<p>No hay pedidos registrados.</p>";
+            return;
+        }
+
+        ordersChart.innerHTML = pedidos.map(pedido => {
+
+            const color = statusColors[pedido.estado] || "#999999";
+            const porcentaje = Math.min(
+                100,
+                Math.max(0, Number(pedido.porcentaje) || 0)
+            );
+
+            return `
+                <div class="order-line">
+                    <span>
+                        <i class="dot" style="background:${color}"></i>
+                        ${escapeHTML(pedido.etiqueta)}
+                    </span>
+                    <strong>${Number(pedido.cantidad) || 0}</strong>
+                </div>
+
+                <div class="mini-progress">
+                    <span style="
+                        width:${porcentaje}%;
+                        background:${color};
+                    "></span>
+                </div>
+            `;
+
+        }).join("");
+    }
+
+    // ==========================================
+    // VENTAS DE LOS ÚLTIMOS SIETE DÍAS
+    // ==========================================
+
+    function renderVentas(data) {
+
+        const ventas = Array.isArray(data.ventas_7_dias)
+            ? data.ventas_7_dias
+            : [];
+
+        salesTotal.textContent = money(data.total_ventas_7_dias);
+
+        if (ventas.length === 0) {
+            salesAxis.innerHTML = "<span>$0</span>";
+            salesBars.innerHTML = "<p>Sin información de ventas.</p>";
+            return;
+        }
+
+        const cantidades = ventas.map(venta =>
+            Math.max(0, Number(venta.total) || 0)
+        );
+
+        const mayorVenta = Math.max(...cantidades, 0);
+
+        // Escala superior de la gráfica.
+        const escala = mayorVenta > 0
+            ? Math.ceil(mayorVenta * 1.15 / 100) * 100
+            : 100;
+
+        // Eje vertical.
+        const niveles = [
+            escala,
+            escala * 2 / 3,
+            escala / 3,
+            0
+        ];
+
+        salesAxis.innerHTML = niveles.map(nivel => `
+            <span>${compactMoney(nivel)}</span>
+        `).join("");
+
+        // Barras de ventas.
+        salesBars.innerHTML = ventas.map(venta => {
+
+            const total = Math.max(0, Number(venta.total) || 0);
+
+            const altura = (total / escala) * 100;
+
+            return `
+                <div class="graph-item">
+
+                    <div
+                        class="graph-bar"
+                        title="${escapeHTML(venta.dia)}: ${money(total)}"
+                        style="
+                            height:${altura}%;
+                            min-height:${total > 0 ? 5 : 0}px;
+                        "
+                    ></div>
+
+                    <span>${escapeHTML(venta.dia)}</span>
+
+                </div>
+            `;
+
+        }).join("");
+    }
+
+    // ==========================================
+    // ACTIVIDAD RECIENTE
+    // ==========================================
+
+    function tiempoRelativo(fecha) {
+
+        if (!fecha) return "—";
+
+        // Adaptar fecha MySQL al formato ISO.
+        const fechaISO = String(fecha).replace(" ", "T");
+        const momento = new Date(fechaISO);
+
+        if (Number.isNaN(momento.getTime())) {
+            return "—";
+        }
+
+        const ahora = new Date();
+
+        const diferencia = ahora.getTime() - momento.getTime();
+
+        const dias = Math.floor(diferencia / 86400000);
+
+        if (dias <= 0) {
+            return "Hoy";
+        }
+
+        if (dias === 1) {
+            return "Ayer";
+        }
+
+        if (dias < 7) {
+            return `Hace ${dias} días`;
+        }
+
+        return momento.toLocaleDateString("es-MX", {
+            day: "2-digit",
+            month: "short"
+        });
+    }
+
+    
+function renderActividad(data) {
+
+    const actividades = Array.isArray(data.actividad_reciente)
+        ? data.actividad_reciente
+        : [];
+
+    if (actividades.length === 0) {
+        activityList.innerHTML =
+            "<p>No hay actividad registrada.</p>";
+        return;
+    }
+
+    // Por defecto se muestran únicamente los últimos 5 registros.
+    let mostrarTodas = false;
+
+    function dibujarActividades() {
+
+        const registrosVisibles = mostrarTodas
+            ? actividades
+            : actividades.slice(0, 5);
+
+        const registrosHTML = registrosVisibles.map(item => {
+
+            let icono = "+";
+            let titulo = "";
+            let descripcion = "";
+
+            if (item.tipo === "cliente") {
+
+                icono = "♙";
+                titulo = "Nuevo cliente registrado";
+
+                descripcion =
+                    `${escapeHTML(item.nombre)} fue agregado al directorio.`;
+
+            } else if (item.tipo === "pedido") {
+
+                icono = "▤";
+                titulo = "Nuevo pedido registrado";
+
+                const estado = item.estado
+                    ? item.estado.replace(/_/g, " ")
+                    : "Sin estado";
+
+                descripcion =
+                    `${escapeHTML(item.referencia)} · ${escapeHTML(estado)} · ${escapeHTML(item.nombre)}`;
+
+            } else if (item.tipo === "pago") {
+
+                icono = "$";
+
+                const estadosPago = {
+                    paid: "Pago confirmado",
+                    pending: "Pago pendiente",
+                    refunded: "Pago reembolsado"
+                };
+
+                titulo = estadosPago[item.estado] || "Movimiento de pago";
+
+                descripcion =
+                    `${escapeHTML(item.referencia)} · ${escapeHTML(item.nombre)}`;
+            }
+
+            return `
+                <div class="activity-row">
+
+                    <span class="activity-icon">
+                        ${icono}
+                    </span>
+
+                    <div>
+                        <strong>${titulo}</strong>
+                        <p>${descripcion}</p>
+                    </div>
+
+                    <small>${escapeHTML(tiempoRelativo(item.fecha))}</small>
+
+                </div>
+            `;
+
+        }).join("");
+
+        const botonHTML = actividades.length > 5
+            ? `
+                <div class="activity-toggle-container">
+                    <button
+                        type="button"
+                        id="toggleActivityBtn"
+                        class="activity-toggle-btn">
+                        ${mostrarTodas ? "Mostrar menos ↑" : "Mostrar todos ↓"}
+                    </button>
+                </div>
+            `
+            : "";
+
+        activityList.innerHTML = registrosHTML + botonHTML;
+
+        const boton = $("toggleActivityBtn");
+
+        if (boton) {
+            boton.addEventListener("click", () => {
+                mostrarTodas = !mostrarTodas;
+                dibujarActividades();
+            });
+        }
+    }
+
+    dibujarActividades();
+}
+
+
+    // ==========================================
+    // CONSULTAR RESUMEN EN MYSQL
+    // ==========================================
+
+    async function cargarResumen() {
+
+        try {
+
+            const response = await fetch("api/admin_resumen.php", {
+                method: "GET",
+                headers: {
+                    "Accept": "application/json"
+                },
+                cache: "no-store"
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.exito) {
+                throw new Error(
+                    result.mensaje || "No fue posible cargar el resumen."
+                );
+            }
+
+            renderFecha(result);
+            renderPedidos(result);
+            renderVentas(result);
+            renderActividad(result);
+
+            console.log(
+                "Resumen administrativo actualizado correctamente.",
+                result
+            );
+
+        } catch (error) {
+
+            console.error("Error al cargar el resumen:", error);
+
+            ordersChart.innerHTML =
+                "<p>No fue posible consultar los pedidos.</p>";
+
+            salesBars.innerHTML =
+                "<p>No fue posible consultar las ventas.</p>";
+
+            activityList.innerHTML =
+                "<p>No fue posible consultar la actividad.</p>";
+
+            dateText.textContent = "No disponible";
+            timeText.textContent = "";
+
+        }
+    }
+
+    // ==========================================
+    // INICIALIZAR
+    // ==========================================
+
+    cargarResumen();
+
+})();
+</script>
+
 
 </body>
 </html>

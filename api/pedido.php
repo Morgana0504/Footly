@@ -1,12 +1,26 @@
 <?php
+
 require_once "../auth.php";
 verificarRol("customer");
 
 require_once "../conexion.php";
+require_once __DIR__ . "/../includes/mercadopago/cliente.php";
+
+use MercadoPago\Client\Preference\PreferenceClient;
+use MercadoPago\Exceptions\MPApiException;
 
 header("Content-Type: application/json; charset=utf-8");
 
+date_default_timezone_set("America/Mexico_City");
+
+/*
+|--------------------------------------------------------------------------
+| RESPUESTA JSON
+|--------------------------------------------------------------------------
+*/
+
 function responder($exito, $mensaje, $codigo = 200, $datos = []) {
+
     http_response_code($codigo);
 
     echo json_encode(
@@ -20,9 +34,21 @@ function responder($exito, $mensaje, $codigo = 200, $datos = []) {
     exit;
 }
 
+/*
+|--------------------------------------------------------------------------
+| VALIDAR MÉTODO HTTP
+|--------------------------------------------------------------------------
+*/
+
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     responder(false, "Método no permitido.", 405);
 }
+
+/*
+|--------------------------------------------------------------------------
+| RECIBIR DATOS
+|--------------------------------------------------------------------------
+*/
 
 $entrada = json_decode(file_get_contents("php://input"), true);
 
@@ -33,23 +59,78 @@ if (!is_array($entrada)) {
 $userId = (int) $_SESSION["user_id"];
 
 $items = $entrada["items"] ?? [];
-$entrega = trim($entrada["entrega"] ?? "");
-$pago = trim($entrada["pago"] ?? "");
-$direccion = trim($entrada["direccion"] ?? "");
-$observaciones = trim($entrada["observaciones"] ?? "");
+
+$entrega = is_string($entrada["entrega"] ?? null)
+    ? trim($entrada["entrega"])
+    : "";
+
+$pago = is_string($entrada["pago"] ?? null)
+    ? trim($entrada["pago"])
+    : "";
+
+$destinoEntrega = is_string($entrada["destinoEntrega"] ?? null)
+    ? trim($entrada["destinoEntrega"])
+    : "";
+
+$fechaEntrega = is_string($entrada["fechaEntrega"] ?? null)
+    ? trim($entrada["fechaEntrega"])
+    : "";
+
+$horarioEntrega = is_string($entrada["horarioEntrega"] ?? null)
+    ? trim($entrada["horarioEntrega"])
+    : "";
+
+$observaciones = is_string($entrada["observaciones"] ?? null)
+    ? trim($entrada["observaciones"])
+    : "";
+
+/*
+|--------------------------------------------------------------------------
+| OPCIONES PERMITIDAS
+|--------------------------------------------------------------------------
+*/
 
 $entregasPermitidas = [
     "Recoger en sucursal",
-    "Entrega a domicilio",
-    "Entrega a distribuidor"
+    "Entrega a domicilio"
 ];
 
 $pagosPermitidos = [
     "Transferencia bancaria",
     "Pago en efectivo",
-    "Pago con tarjeta (por confirmar)",
-    "Crédito autorizado"
+    "Mercado Pago"
 ];
+
+$destinosPermitidos = [
+    "distribuidora",
+    "negocio"
+];
+
+$metodosPago = [
+    "Transferencia bancaria" => "transfer",
+    "Pago en efectivo" => "cash",
+    "Mercado Pago" => "mercadopago"
+];
+
+$horariosPermitidos = [
+    "09:00:00",
+    "10:00:00",
+    "11:00:00",
+    "12:00:00",
+    "13:00:00",
+    "14:00:00",
+    "15:00:00",
+    "16:00:00"
+];
+
+$direccionDistribuidora =
+    "Heroico Colegio Militar 3, Centro, Pinal de Amoles, Querétaro, México";
+
+/*
+|--------------------------------------------------------------------------
+| VALIDAR PRODUCTOS
+|--------------------------------------------------------------------------
+*/
 
 if (!is_array($items) || count($items) === 0) {
     responder(false, "El pedido debe contener al menos un producto.", 400);
@@ -59,6 +140,12 @@ if (count($items) > 100) {
     responder(false, "El pedido contiene demasiados productos.", 400);
 }
 
+/*
+|--------------------------------------------------------------------------
+| VALIDAR ENTREGA Y PAGO
+|--------------------------------------------------------------------------
+*/
+
 if (!in_array($entrega, $entregasPermitidas, true)) {
     responder(false, "Selecciona un método de entrega válido.", 400);
 }
@@ -67,30 +154,123 @@ if (!in_array($pago, $pagosPermitidos, true)) {
     responder(false, "Selecciona un método de pago válido.", 400);
 }
 
-if (mb_strlen($direccion) > 250 || mb_strlen($observaciones) > 500) {
-    responder(false, "La dirección o las observaciones exceden la longitud permitida.", 400);
+if (!in_array($destinoEntrega, $destinosPermitidos, true)) {
+    responder(false, "Selecciona una dirección de entrega válida.", 400);
+}
+
+if (mb_strlen($observaciones) > 500) {
+    responder(false, "Las observaciones exceden la longitud permitida.", 400);
+}
+
+if ($fechaEntrega === "" || $horarioEntrega === "") {
+    responder(false, "Debes seleccionar una fecha y un horario.", 400);
+}
+
+if (!in_array($horarioEntrega, $horariosPermitidos, true)) {
+    responder(false, "Selecciona un horario disponible.", 400);
 }
 
 /*
- * Convertir la opción visible del formulario
- * al valor permitido por el ENUM de payments.method.
- */
-$metodosPago = [
-    "Transferencia bancaria" => "transfer",
-    "Pago en efectivo" => "cash",
-    "Pago con tarjeta (por confirmar)" => "card",
-    "Crédito autorizado" => "other"
-];
+|--------------------------------------------------------------------------
+| VALIDAR FECHA
+|--------------------------------------------------------------------------
+*/
+
+$fechaObjeto = DateTime::createFromFormat("!Y-m-d", $fechaEntrega);
+
+$erroresFecha = DateTime::getLastErrors();
+
+if (
+    !$fechaObjeto ||
+    (
+        $erroresFecha !== false &&
+        (
+            $erroresFecha["warning_count"] > 0 ||
+            $erroresFecha["error_count"] > 0
+        )
+    ) ||
+    $fechaObjeto->format("Y-m-d") !== $fechaEntrega
+) {
+    responder(false, "La fecha seleccionada no es válida.", 400);
+}
+
+// No permitir fechas anteriores.
+$hoy = new DateTime("today");
+
+if ($fechaObjeto < $hoy) {
+    responder(false, "No puedes seleccionar una fecha anterior a hoy.", 400);
+}
+
+// No permitir domingos.
+if ((int) $fechaObjeto->format("N") === 7) {
+    responder(
+        false,
+        "No se realizan entregas ni recolecciones los domingos.",
+        400
+    );
+}
+
+// Validar que el intervalo todavía no haya comenzado.
+$fechaHoraSeleccionada = new DateTime(
+    $fechaEntrega . " " . $horarioEntrega
+);
+
+$ahora = new DateTime();
+
+if ($fechaHoraSeleccionada <= $ahora) {
+    responder(
+        false,
+        "El intervalo seleccionado ya comenzó o no está disponible.",
+        400
+    );
+}
+
+/*
+|--------------------------------------------------------------------------
+| VALIDAR MÉTODO DE ENTREGA Y DESTINO
+|--------------------------------------------------------------------------
+*/
+
+if (
+    $entrega === "Recoger en sucursal" &&
+    $destinoEntrega !== "distribuidora"
+) {
+    responder(
+        false,
+        "La recolección debe realizarse en la sucursal de la distribuidora.",
+        400
+    );
+}
+
+/*
+|--------------------------------------------------------------------------
+| CONVERTIR MÉTODO DE PAGO
+|--------------------------------------------------------------------------
+*/
 
 $metodoPagoBD = $metodosPago[$pago];
+
+/*
+|--------------------------------------------------------------------------
+| REGISTRAR PEDIDO
+|--------------------------------------------------------------------------
+*/
 
 try {
 
     $conexion->beginTransaction();
 
-    // Obtener el cliente a partir de la sesión.
+    /*
+    |--------------------------------------------------------------------------
+    | OBTENER CLIENTE DESDE MYSQL
+    |--------------------------------------------------------------------------
+    */
+
     $stmtCliente = $conexion->prepare("
-        SELECT c.id
+        SELECT
+            c.id,
+            c.customer_type,
+            c.address
         FROM customers c
         INNER JOIN users u ON u.id = c.user_id
         WHERE c.user_id = :user_id
@@ -111,11 +291,53 @@ try {
 
     $customerId = (int) $cliente["id"];
 
+    /*
+    |--------------------------------------------------------------------------
+    | RESOLVER DIRECCIÓN AUTORIZADA
+    |--------------------------------------------------------------------------
+    */
+
+    if ($destinoEntrega === "negocio") {
+
+        if (
+            $entrega !== "Entrega a domicilio" ||
+            $cliente["customer_type"] !== "business" ||
+            empty($cliente["address"])
+        ) {
+            throw new Exception(
+                "No tienes autorización para utilizar esa dirección."
+            );
+        }
+
+        $direccionFinal = trim($cliente["address"]);
+
+    } else {
+
+        $direccionFinal = $direccionDistribuidora;
+
+    }
+
+    $metodoEntregaBD = (
+        $entrega === "Recoger en sucursal"
+    ) ? "pickup" : "delivery";
+
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDAR Y CONSULTAR VARIANTES
+    |--------------------------------------------------------------------------
+    */
+
     $total = 0;
+
     $detalles = [];
 
-    // Validar cada variante directamente en MySQL.
+    $variantesProcesadas = [];
+
     foreach ($items as $item) {
+
+        if (!is_array($item)) {
+            throw new Exception("Uno de los productos contiene datos inválidos.");
+        }
 
         $variantId = filter_var(
             $item["variant_id"] ?? null,
@@ -131,6 +353,16 @@ try {
             throw new Exception("Uno de los productos contiene datos inválidos.");
         }
 
+        // Evitar variantes duplicadas.
+        if (isset($variantesProcesadas[$variantId])) {
+            throw new Exception(
+                "Una misma variante aparece más de una vez en el pedido."
+            );
+        }
+
+        $variantesProcesadas[$variantId] = true;
+
+        // Consultar variante y bloquear su registro.
         $stmtVariante = $conexion->prepare("
             SELECT
                 pv.id,
@@ -175,6 +407,7 @@ try {
         }
 
         $precio = (float) $variante["price"];
+
         $subtotal = $precio * $quantity;
 
         $total += $subtotal;
@@ -188,22 +421,47 @@ try {
                 " | Color: " . $variante["color"],
             "quantity" => $quantity,
             "unit_price" => $precio,
-            "subtotal" => $subtotal
+            "subtotal" => $subtotal,
+            "stock_before" => $stock
         ];
     }
 
-    // Conservar los datos de entrega y pago en las notas.
+    /*
+    |--------------------------------------------------------------------------
+    | PREPARAR NOTAS DEL PEDIDO
+    |--------------------------------------------------------------------------
+    */
+
+    $horaFinal = date(
+        "H:i",
+        strtotime($horarioEntrega) + 3600
+    );
+
     $notas = "Método de entrega: " . $entrega .
+        "\nDestino: " . $destinoEntrega .
+        "\nDirección: " . $direccionFinal .
+        "\nFecha programada: " . $fechaEntrega .
+        "\nHorario: " . substr($horarioEntrega, 0, 5) .
+        " - " . $horaFinal .
         "\nMétodo de pago: " . $pago .
-        "\nDirección de entrega: " . $direccion .
         "\nObservaciones: " . $observaciones;
 
-    // Generar número de pedido.
+    /*
+    |--------------------------------------------------------------------------
+    | GENERAR NÚMERO DE PEDIDO
+    |--------------------------------------------------------------------------
+    */
+
     $orderNumber = "PED-" .
         date("Ymd") . "-" .
         strtoupper(bin2hex(random_bytes(3)));
 
-    // Registrar el pedido.
+    /*
+    |--------------------------------------------------------------------------
+    | INSERTAR PEDIDO
+    |--------------------------------------------------------------------------
+    */
+
     $stmtPedido = $conexion->prepare("
         INSERT INTO orders (
             order_number,
@@ -211,7 +469,11 @@ try {
             order_date,
             status,
             total,
-            notes
+            notes,
+            delivery_method,
+            delivery_address,
+            delivery_date,
+            delivery_time
         )
         VALUES (
             :order_number,
@@ -219,7 +481,11 @@ try {
             NOW(),
             'pending',
             :total,
-            :notes
+            :notes,
+            :delivery_method,
+            :delivery_address,
+            :delivery_date,
+            :delivery_time
         )
     ");
 
@@ -227,12 +493,21 @@ try {
         "order_number" => $orderNumber,
         "customer_id" => $customerId,
         "total" => $total,
-        "notes" => $notas
+        "notes" => $notas,
+        "delivery_method" => $metodoEntregaBD,
+        "delivery_address" => $direccionFinal,
+        "delivery_date" => $fechaEntrega,
+        "delivery_time" => $horarioEntrega
     ]);
 
     $orderId = (int) $conexion->lastInsertId();
 
-    // Registrar los productos del pedido.
+    /*
+    |--------------------------------------------------------------------------
+    | INSERTAR DETALLES DEL PEDIDO
+    |--------------------------------------------------------------------------
+    */
+
     $stmtDetalle = $conexion->prepare("
         INSERT INTO order_items (
             order_id,
@@ -254,8 +529,15 @@ try {
         )
     ");
 
+    /*
+    |--------------------------------------------------------------------------
+    | ACTUALIZAR INVENTARIO Y REGISTRAR MOVIMIENTOS
+    |--------------------------------------------------------------------------
+    */
+
     foreach ($detalles as $detalle) {
 
+        // Registrar producto del pedido.
         $stmtDetalle->execute([
             "order_id" => $orderId,
             "variant_id" => $detalle["variant_id"],
@@ -265,15 +547,74 @@ try {
             "unit_price" => $detalle["unit_price"],
             "subtotal" => $detalle["subtotal"]
         ]);
+
+        $stockAnterior = (int) $detalle["stock_before"];
+
+        $cantidad = (int) $detalle["quantity"];
+
+        $stockNuevo = $stockAnterior - $cantidad;
+
+        // Descontar existencias.
+        $stmtDescontar = $conexion->prepare("
+            UPDATE product_variants
+            SET stock = stock - :quantity
+            WHERE id = :variant_id
+              AND stock >= :quantity
+        ");
+
+        $stmtDescontar->execute([
+            "quantity" => $cantidad,
+            "variant_id" => $detalle["variant_id"]
+        ]);
+
+        if ($stmtDescontar->rowCount() !== 1) {
+            throw new Exception(
+                "No fue posible actualizar las existencias de " .
+                $detalle["product_name"] . "."
+            );
+        }
+
+        // Registrar movimiento de inventario.
+        $stmtMovimiento = $conexion->prepare("
+            INSERT INTO inventory_movements (
+                variant_id,
+                user_id,
+                order_id,
+                movement_type,
+                quantity,
+                stock_before,
+                stock_after,
+                notes
+            )
+            VALUES (
+                :variant_id,
+                :user_id,
+                :order_id,
+                'out',
+                :quantity,
+                :stock_before,
+                :stock_after,
+                :notes
+            )
+        ");
+
+        $stmtMovimiento->execute([
+            "variant_id" => $detalle["variant_id"],
+            "user_id" => $userId,
+            "order_id" => $orderId,
+            "quantity" => $cantidad,
+            "stock_before" => $stockAnterior,
+            "stock_after" => $stockNuevo,
+            "notes" => "Salida automática por registro del pedido " . $orderNumber
+        ]);
     }
 
     /*
-     * NUEVO: registrar el pago asociado al pedido.
-     *
-     * El estado comienza como pending.
-     * No se marca como paid solamente por seleccionar
-     * un método de pago.
-     */
+    |--------------------------------------------------------------------------
+    | REGISTRAR PAGO PENDIENTE
+    |--------------------------------------------------------------------------
+    */
+
     $stmtPago = $conexion->prepare("
         INSERT INTO payments (
             order_id,
@@ -300,7 +641,110 @@ try {
 
     $paymentId = (int) $conexion->lastInsertId();
 
-    // Confirmar pedido, detalles y pago en una sola operación.
+    /*
+    |--------------------------------------------------------------------------
+    | GENERAR LINK DE PAGO EN MERCADO PAGO
+    |--------------------------------------------------------------------------
+    | Se genera antes de confirmar la transacción: si Mercado Pago no
+    | responde, el pedido no se registra y el inventario no se descuenta.
+    */
+
+    $linkMercadoPago = null;
+
+    if ($metodoPagoBD === "mercadopago") {
+
+        try {
+
+            $configMP = inicializarMercadoPago();
+
+            $itemsMP = [];
+
+            foreach ($detalles as $detalle) {
+                $itemsMP[] = [
+                    "id" => (string) $detalle["variant_id"],
+                    "title" => mb_substr(
+                        $detalle["product_name"] . " (" .
+                        $detalle["variant_description"] . ")",
+                        0,
+                        250
+                    ),
+                    "quantity" => (int) $detalle["quantity"],
+                    "unit_price" => round((float) $detalle["unit_price"], 2),
+                    "currency_id" => "MXN"
+                ];
+            }
+
+            $urlRetorno = $configMP["base_url"] . "/mercadopago_retorno.php";
+
+            $preferencia = [
+                "items" => $itemsMP,
+                "external_reference" => $orderNumber,
+                "statement_descriptor" => "FOOTLY",
+                "back_urls" => [
+                    "success" => $urlRetorno,
+                    "pending" => $urlRetorno,
+                    "failure" => $urlRetorno
+                ]
+            ];
+
+            // El regreso automático solo funciona con direcciones HTTPS.
+            // En localhost el cliente regresa con el botón "Volver al sitio".
+            if (str_starts_with($configMP["base_url"], "https://")) {
+                $preferencia["auto_return"] = "approved";
+            }
+
+            $respuestaMP = (new PreferenceClient())->create($preferencia);
+
+            if (empty($respuestaMP->init_point)) {
+                throw new RuntimeException("Mercado Pago no devolvió un link de pago.");
+            }
+
+            $stmtPreferencia = $conexion->prepare("
+                UPDATE payments
+                SET mp_preference_id = :preference_id
+                WHERE id = :payment_id
+            ");
+
+            $stmtPreferencia->execute([
+                "preference_id" => $respuestaMP->id,
+                "payment_id" => $paymentId
+            ]);
+
+            $linkMercadoPago = $respuestaMP->init_point;
+
+        } catch (MPApiException $e) {
+
+            error_log(
+                "Mercado Pago rechazó la preferencia: " .
+                json_encode($e->getApiResponse()->getContent(), JSON_UNESCAPED_UNICODE)
+            );
+
+            throw new Exception(
+                "No fue posible generar el pago con Mercado Pago. " .
+                "Intenta de nuevo o elige otro método de pago."
+            );
+
+        } catch (PDOException $e) {
+
+            throw $e;
+
+        } catch (Throwable $e) {
+
+            error_log("Error con Mercado Pago: " . $e->getMessage());
+
+            throw new Exception(
+                "No fue posible conectar con Mercado Pago. " .
+                "Intenta de nuevo o elige otro método de pago."
+            );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CONFIRMAR TRANSACCIÓN
+    |--------------------------------------------------------------------------
+    */
+
     $conexion->commit();
 
     responder(
@@ -314,7 +758,12 @@ try {
             "status" => "pending",
             "payment_id" => $paymentId,
             "payment_method" => $metodoPagoBD,
-            "payment_status" => "pending"
+            "payment_status" => "pending",
+            "delivery_method" => $metodoEntregaBD,
+            "delivery_address" => $direccionFinal,
+            "delivery_date" => $fechaEntrega,
+            "delivery_time" => $horarioEntrega,
+            "mp_init_point" => $linkMercadoPago
         ]
     );
 

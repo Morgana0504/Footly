@@ -200,3 +200,119 @@
         justify-content: center;
     }
 }
+
+/* ================= FAVORITOS EN TARJETAS ================= */
+
+.catalog-content .product-image {
+    position: relative;
+}
+
+.favorite-toggle {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 36px;
+    height: 36px;
+
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+
+    background: rgba(255, 255, 255, 0.95);
+
+    color: #171916;
+    font-size: 25px;
+    line-height: 1;
+
+    cursor: pointer;
+
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+
+    transition:
+        color 0.2s ease,
+        background 0.2s ease,
+        transform 0.2s ease;
+}
+
+.favorite-toggle:hover {
+    transform: scale(1.1);
+}
+
+.favorite-toggle.is-favorite {
+    color: #d94a43;
+}
+
+.favorite-toggle:disabled {
+    opacity: 0.6;
+    cursor: wait;
+    transform: none;
+}
+
+.favorite-toggle:focus-visible {
+    outline: 2px solid #91b92f;
+    outline-offset: 3px;
+}
+
+/* ================= ACCESO A MIS FAVORITOS ================= */
+
+.favorites-nav {
+    margin: 18px 0 22px;
+}
+
+.favorites-nav-button {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    width: 100%;
+    padding: 12px 14px;
+
+    border: 1px solid #e7e7df;
+    border-radius: 12px;
+
+    background: #ffffff;
+    color: #171916;
+
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+
+    text-align: left;
+    cursor: pointer;
+
+    transition: all 0.2s ease;
+}
+
+.favorites-nav-icon {
+    color: #d94a43;
+    font-size: 19px;
+}
+
+.favorites-count {
+    margin-left: auto;
+
+    min-width: 23px;
+    padding: 3px 7px;
+
+    border-radius: 20px;
+    background: #f1f1eb;
+
+    font-size: 11px;
+    text-align: center;
+}
+
+.favorites-nav-button:hover,
+.favorites-nav-button.active {
+    background: #f4f7e9;
+    border-color: #91b92f;
+}
+
+.favorites-nav-button.active {
+    color: #3c794e;
+}

@@ -508,6 +508,64 @@
     gap: 7px;
 }
 
+/* ACCIONES DEL MODULO DE PAGOS */
+
+.payment-actions {
+    display: grid;
+    grid-template-columns: minmax(145px, 1fr) 29px;
+    align-items: center;
+    gap: 7px;
+    min-width: 190px;
+}
+
+/* BOTON DE REEMBOLSO */
+
+.btn-refund {
+    width: 145px;
+    min-width: 145px;
+    height: 42px;
+    padding: 0 14px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border: none;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+
+    border-radius: 30px;
+    background: #f9e9e7;
+    color: #bd4d42;
+
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all var(--transition);
+}
+
+.btn-refund:hover {
+    background: #f2d0ca;
+    transform: translateY(-2px);
+}
+
+.btn-refund:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+}
+
+.btn-refund:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
 .table-btn {
     width: 29px;
     height: 29px;

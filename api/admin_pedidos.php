@@ -1,4 +1,3 @@
-
 <?php
 require_once "../auth.php";
 verificarRol("admin");
@@ -76,14 +75,17 @@ try {
         INNER JOIN users u
             ON u.id = c.user_id
 
-        LEFT JOIN payments pay
+                LEFT JOIN payments pay
             ON pay.id = (
                 SELECT p2.id
                 FROM payments p2
                 WHERE p2.order_id = o.id
+                  AND p2.deleted_at IS NULL
                 ORDER BY p2.id DESC
                 LIMIT 1
             )
+
+        WHERE o.deleted_at IS NULL
 
         ORDER BY o.order_date DESC, o.id DESC
     ";

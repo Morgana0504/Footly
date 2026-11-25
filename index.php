@@ -1,4 +1,3 @@
-
 <?php
 require_once "auth.php";
 
@@ -37,6 +36,8 @@ if ($sesionIniciada && $rol === "admin") {
     <link rel="stylesheet" href="CSS/general.css">
     <link rel="stylesheet" href="CSS/index.css">
     <link rel="stylesheet" href="CSS/responsive.css">
+    <link rel="stylesheet" href="CSS/notificaciones.css">
+    <script src="JS/notificaciones.js"></script>
 </head>
 
 <body>
