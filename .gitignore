@@ -1,17 +1,30 @@
-# Credenciales
+# Credenciales para Docker (solo se sube la plantilla)
 .env
+.env.*
+!.env.example
 
-# Respaldo de base de datos con datos reales
-/database/footly.sql
+# Credenciales locales para XAMPP
+config/database.local.php
+config/mail.local.php
+config/mercadopago.local.php
 
-# Archivos temporales
-.DS_Store
-*.log
-*.zip
+# Dependencias de Composer (se instalan con composer install)
+/vendor/
+
+# Respaldos de la base de datos con datos reales de usuarios
+/footly.sql
 *.bak
+respaldo_*/
+
+# Comprobantes PDF generados y archivos temporales
+/storage/comprobantes/*.pdf
+/storage/comprobantes/*.tmp
+
+# Archivos comprimidos, registros y del sistema operativo
+*.zip
+*.log
+.DS_Store
 
 # Configuración local de editores
-.idea/
-
-# Configuración local de Visual Studio Code
 .vscode/
+.idea/
